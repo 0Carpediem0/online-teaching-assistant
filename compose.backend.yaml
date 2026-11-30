@@ -13,6 +13,7 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     restart: unless-stopped
+    stop_grace_period: 140s
     environment:
       ANALYSIS_HOST: 0.0.0.0
       ANALYSIS_PORT: 8787

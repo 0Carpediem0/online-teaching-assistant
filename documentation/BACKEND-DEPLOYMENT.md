@@ -16,6 +16,16 @@
 
 Требуется Docker Engine с Compose plugin. Для облачной модели локально хранить веса не нужно. Передавать реальные сообщения студентов стороннему API можно только после согласования с организацией; до этого используйте синтетические или обезличенные данные.
 
+До настройки секретов можно проверить сборку и HTTP-контракт без обращения к внешней модели:
+
+```sh
+npm ci
+npm run typecheck
+npm run check:backend
+```
+
+`check:backend` запускает API с подставной Ollama и проверяет health endpoint, авторизацию, ошибки входных данных, ограничение размера и успешный ответ.
+
 1. Скопируйте `.env.backend.example` в `.env` и задайте уникальный длинный секрет:
 
    ```sh
@@ -24,6 +34,13 @@
    ```
 
    Вставьте выведенный секрет в `ANALYSIS_API_TOKEN`, а API-ключ из `platform.deepseek.com` — в `DEEPSEEK_API_KEY`. Это разные ключи: первый проверяет доступ расширения к нашему backend, второй нужен backend для запросов DeepSeek. Не добавляйте `.env` в Git и не отправляйте секреты в переписке.
+
+   Проверьте конфигурацию Compose и сборку образа:
+
+   ```sh
+   docker compose -f compose.backend.yaml --env-file .env config --quiet
+   docker compose -f compose.backend.yaml --env-file .env build analysis-api
+   ```
 
 2. Соберите и запустите API:
 
@@ -40,7 +57,7 @@
 
    Health endpoint проверяет только доступность API, но не доступность провайдера или баланс. Для контрольного вызова используйте синтетическое сообщение и проверьте расход в кабинете DeepSeek.
 
-4. Для остановки используйте `docker compose -f compose.backend.yaml --env-file .env down`.
+4. Для остановки используйте `docker compose -f compose.backend.yaml --env-file .env down`. При штатной остановке API перестаёт принимать новые запросы и даёт текущему запросу до 140 секунд на завершение.
 
 Чтобы вместо облачного API использовать локальную Ollama, задайте в `.env` `ANALYSIS_PROVIDER=ollama` и `ANALYSIS_MODEL=qwen3.5:9b-q4_K_M`, затем запустите Compose с `--profile ollama` и скачайте модель. Для GPU администратор должен настроить совместимые драйвер и NVIDIA Container Toolkit, затем подтвердить работу замером. Образ Ollama в примере использует тег `latest`; перед эксплуатацией зафиксируйте проверенный тег или digest.
 
@@ -58,6 +75,7 @@ API-контейнер требует `ANALYSIS_API_TOKEN` не короче 32 
 | --- | --- |
 | `service_unavailable` | Разрешение Chrome на адрес, DNS, VPN/внутреннюю сеть, TLS-сертификат и reverse proxy. |
 | `unauthorized` / HTTP 401 | Совпадает ли ключ в параметрах расширения и `ANALYSIS_API_TOKEN`; после смены секрета перезапустите API и обновите ключ в расширении. |
+| `invalid_request` / HTTP 400 | Формат JSON и обязательные поля запроса. |
 | `request_timeout` / `model_timeout` | Загружена ли модель, хватает ли памяти, нет ли очереди запросов; сначала попробуйте меньший пакет. |
 | `model_provider_unavailable` | Исходящий HTTPS-доступ сервера, DNS и журналы backend. |
 | `model_provider_http_error` | `DEEPSEEK_API_KEY`, баланс DeepSeek и имя модели. |

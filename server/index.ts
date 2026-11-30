@@ -80,6 +80,7 @@ async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
     });
   } catch (error) {
     process.stderr.write(`Model provider connection failed (${error instanceof Error ? error.name : 'unknown'})\n`);
+    if (error instanceof Error && error.name === 'TimeoutError') throw new Error('model_timeout');
     throw new Error('model_provider_unavailable');
   }
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
@@ -112,20 +113,27 @@ const server = createServer(async (req, res) => {
       res.writeHead(401).end(JSON.stringify({ error: 'unauthorized' })); return;
     }
   }
-  let body = '';
+  const chunks: Buffer[] = [];
+  let bodyBytes = 0;
   try {
     for await (const chunk of req) {
-      body += chunk.toString();
-      if (body.length > 512_000) throw new Error('request_too_large');
+      bodyBytes += chunk.length;
+      if (bodyBytes > 512_000) throw new Error('request_too_large');
+      chunks.push(chunk);
     }
-    const request: unknown = JSON.parse(body);
+    let request: unknown;
+    try {
+      request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch {
+      res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return;
+    }
     if (!validRequest(request)) { res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return; }
     const result = await analyze(request);
     res.writeHead(200).end(JSON.stringify(result));
   } catch (error) {
     const code = error instanceof Error && error.message === 'request_too_large' ? 413 : 502;
     const reason = code === 413 ? 'request_too_large' :
-      error instanceof Error && error.name === 'TimeoutError' ? 'model_timeout' :
+      error instanceof Error && error.message === 'model_timeout' ? 'model_timeout' :
       error instanceof SyntaxError ? 'invalid_model_json' :
       error instanceof Error && error.message.startsWith('Model HTTP ') ? 'model_provider_http_error' :
       error instanceof Error && error.message === 'model_provider_unavailable' ? 'model_provider_unavailable' :
@@ -134,3 +142,5 @@ const server = createServer(async (req, res) => {
   }
 });
 server.listen(port, host, () => process.stdout.write(`Analysis API listening on ${host}:${port}\n`));
+process.once('SIGTERM', () => server.close());
+process.once('SIGINT', () => server.close());
