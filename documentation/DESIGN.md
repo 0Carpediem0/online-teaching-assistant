@@ -4,7 +4,7 @@
 
 ## Материалы для передачи
 
-- [Интерактивный макет](../artifacts/design-preview-current.html): скачать файл и открыть локально, установка расширения и сервер не нужны. Сборка из исходников: `npm run preview:build`, файл `dist-preview/index.html`.
+- [Демо дизайна итерации 03 (v0.1.0)](../artifacts/design-preview/iteration-03-v0.1.0/demo.html): скачать файл и открыть локально, установка расширения и сервер не нужны. Сборка из исходников: `npm run preview:build`, файл `dist-preview/index.html`.
 - [Основной экран со сводками](../artifacts/screenshots/popup-analysis-current.jpg).
 - [Диагностика](../artifacts/screenshots/popup-diagnostics-current.jpg).
 - [Ошибка анализа](../artifacts/screenshots/popup-analysis-error-current.jpg).
@@ -46,6 +46,6 @@ Popup шириной 640 px, внутренние отступы 20 px, скру
 
 ## Реализация
 
-`src/view.ts` отображает полученное состояние, не создаёт искусственные результаты. `src/popup.ts` передаёт команды `start`, `stop`, `history`, `pip`, `chat`, `analyze`, `check-devices`. `src/content.ts` сохраняет контроллер main, очередь анализа, диагностику и жизненный цикл PiP. `src/pip-view.ts` сохраняет рабочий список переписки. `preview/demo.ts` использует те же компоненты с демонстрационным контроллером; кнопки сценариев переключают состояния макета.
+`src/view.ts` отображает полученное состояние, не создаёт искусственные результаты. `src/popup.ts` передаёт команды `start`, `stop`, `history`, `pip`, `chat`, `analyze`, `check-devices`. `src/content.ts` сохраняет контроллер main, очередь анализа, диагностику и жизненный цикл PiP. `src/pip-view.ts` сохраняет рабочий список переписки. `artifacts/design-preview/iteration-03-v0.1.0/demo.ts` использует те же компоненты с демонстрационным контроллером; кнопки сценариев переключают состояния макета.
 
 Сообщения и ответы выводятся через `textContent`. Повторный опрос не пересоздаёт неизменившиеся списки. Имена студентов не добавлены, время чата показывается только при наличии времени платформы. Проверки и оставшиеся ограничения описаны в [DESIGN-CHECK.md](DESIGN-CHECK.md).

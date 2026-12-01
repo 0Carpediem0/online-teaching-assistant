@@ -18,32 +18,78 @@ const mocks = {
   }`
 };
 const output = await build({
-  entryPoints: ['src/content.ts'], bundle: true, write: false, format: 'iife', platform: 'browser',
-  plugins: [{ name: 'lifecycle-mocks', setup(api) {
-    api.onResolve({ filter: /^\.\/(devices|adapter|pip-view|analysis)$/ }, args => ({ path: args.path, namespace: 'mock' }));
-    api.onLoad({ filter: /.*/, namespace: 'mock' }, args => ({ contents: mocks[args.path], loader: 'js' }));
-  } }]
+  entryPoints: ['src/content.ts'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  plugins: [
+    {
+      name: 'lifecycle-mocks',
+      setup(api) {
+        api.onResolve({ filter: /^\.\/(devices|adapter|pip-view|analysis)$/ }, (args) => ({
+          path: args.path,
+          namespace: 'mock'
+        }));
+        api.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({
+          contents: mocks[args.path],
+          loader: 'js'
+        }));
+      }
+    }
+  ]
 });
 const callbacks = new Map();
-let nextId = 0, analysisRequests = 0, command, openedWindows = 0, focusedWindows = 0, closeChat;
+let nextId = 0,
+  analysisRequests = 0,
+  command,
+  openedWindows = 0,
+  focusedWindows = 0,
+  closeChat;
 globalThis.window = {
-  setInterval: () => ++nextId, clearInterval() {}, addEventListener() {},
-  setTimeout: callback => { const id = ++nextId; callbacks.set(id, callback); return id; },
-  clearTimeout: id => callbacks.delete(id),
-  documentPictureInPicture: { async requestWindow() {
-    openedWindows++;
-    return { document: {}, focus() { focusedWindows++; },
-      addEventListener(name, callback) { if (name === 'pagehide') closeChat = callback; },
-      close() { closeChat?.(); } };
-  } }
+  setInterval: () => ++nextId,
+  clearInterval() {},
+  addEventListener() {},
+  setTimeout: (callback) => {
+    const id = ++nextId;
+    callbacks.set(id, callback);
+    return id;
+  },
+  clearTimeout: (id) => callbacks.delete(id),
+  documentPictureInPicture: {
+    async requestWindow() {
+      openedWindows++;
+      return {
+        document: {},
+        focus() {
+          focusedWindows++;
+        },
+        addEventListener(name, callback) {
+          if (name === 'pagehide') closeChat = callback;
+        },
+        close() {
+          closeChat?.();
+        }
+      };
+    }
+  }
 };
 globalThis.location = { origin: 'https://telemost.yandex.ru' };
-globalThis.chrome = { runtime: {
-  onMessage: { addListener: listener => { command = listener; } },
-  sendMessage: async () => { analysisRequests++; return { ok: false, error: 'service_unavailable' }; }
-} };
+globalThis.chrome = {
+  runtime: {
+    onMessage: {
+      addListener: (listener) => {
+        command = listener;
+      }
+    },
+    sendMessage: async () => {
+      analysisRequests++;
+      return { ok: false, error: 'service_unavailable' };
+    }
+  }
+};
 new Function(Buffer.from(output.outputFiles[0].contents).toString())();
-const send = name => command({ type: 'teacher-command', command: name }, {}, () => {});
+const send = (name) => command({ type: 'teacher-command', command: name }, {}, () => {});
 send('start');
 observeMessage({ eventId: 'q1', text: 'Когда сдавать работу?', origin: 'observed' });
 assert.equal(callbacks.size, 1, 'Новое сообщение должно запланировать анализ');
@@ -55,7 +101,8 @@ send('analyze');
 assert.equal(analysisRequests, 0, 'После завершения занятия запросы не отправляются');
 console.log('Analysis lifecycle check passed');
 
-const request = (name, value) => new Promise(resolve => command({type:'teacher-command',command:name,value}, {}, resolve));
+const request = (name, value) =>
+  new Promise((resolve) => command({ type: 'teacher-command', command: name, value }, {}, resolve));
 let state = await request('chat');
 assert.equal(state.active, false, 'Открытие чата не начинает новую пару');
 assert.equal(state.ended, true);
