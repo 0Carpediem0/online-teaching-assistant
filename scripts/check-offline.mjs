@@ -75,6 +75,17 @@ assert.deepEqual(session.getSummary(), {
   questionBuckets: [{ from: '10:40', to: '10:45', questionCount: 2 }]
 });
 session.add(message('later', 'Ещё вопрос', '10:51'));
+assert.equal(session.add(message('recovered', 'Повторно загруженная строка', '10:49', 'recovered')), null);
+assert.deepEqual(session.getLessonTotals(Date.parse(session.startedAt) + 123_000, session.getSummary()), {
+  durationSeconds: 123,
+  collected: 4,
+  analyzed: 3,
+  questions: 2,
+  technicalIssues: 1
+});
+assert.deepEqual(session.getReport(), [
+  { label: '10:40–10:45', topics: [{ label: 'Сдача работы', questions: [{ text: 'Как сдать работу?', count: 2 }] }] }
+]);
 const next = session.prepareBatch();
 assert.ok(next);
 session.retry(next);

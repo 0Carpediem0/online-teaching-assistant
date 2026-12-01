@@ -3,7 +3,7 @@ import type { ChatState, ObservedMessage } from './adapter';
 import { styles } from './styles';
 import { attachSpeakerTest } from './speaker-test';
 import { createNotice } from './notice';
-import type { AnalysisSummary, ReportInterval } from './analysis';
+import type { AnalysisSummary, LessonTotals, ReportInterval } from './analysis';
 import type { DeviceCheck } from './device-types';
 
 export type ViewState = {
@@ -25,7 +25,9 @@ export type ViewState = {
   compiledQuestions?: { questionId: string; text: string; eventIds: string[] }[];
   compiledTechnicalIssues?: { issueId: string; text: string; eventIds: string[] }[];
   analysisDueAt?: number;
-  analysisSummary?: AnalysisSummary; report?: ReportInterval[];
+  analysisSummary?: AnalysisSummary;
+  report?: ReportInterval[];
+  lessonTotals?: LessonTotals;
 };
 type Actions = {
   toggle(): void;
@@ -248,10 +250,14 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       );
       setText('count', `Новых за занятие: ${state.messages.filter((m) => m.origin === 'observed').length}`);
       get<HTMLButtonElement>('analyze').disabled =
-        !state.active || !state.analysisPending || Boolean(state.analysisBusy);
+        (!state.active && !state.ended) || !state.analysisPending || Boolean(state.analysisBusy);
       setText(
         'analyze',
-        state.analysisBusy ? 'Анализируем…' : `Анализировать сейчас (${state.analysisPending ?? 0})`
+        state.analysisBusy
+          ? 'Анализируем…'
+          : state.ended
+            ? 'Повторить анализ (' + (state.analysisPending ?? 0) + ')'
+            : `Анализировать сейчас (${state.analysisPending ?? 0})`
       );
       setText(
         'analysis-status',
@@ -266,29 +272,96 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
                   ? `Технических проблем: ${state.compiledTechnicalIssues.length}`
                   : 'Результатов анализа пока нет')
       );
-    get('report').hidden = !state.ended;
-    setText('report-status', state.analysisBusy ? 'Анализируем оставшиеся сообщения…' : state.analysisError ? `Отчёт неполный: ${state.analysisError}` : state.analysisPending ? `Не обработано сообщений: ${state.analysisPending}. Повторите анализ ниже.` : state.report?.length ? `Вопросов в сообщениях: ${state.analysisSummary?.questionCount ?? 0}` : 'В обработанных сообщениях вопросов не найдено.');
-    const report = get('report-intervals');
-    const reportKey = JSON.stringify(state.report ?? []);
-    if (report.dataset.key !== reportKey) {
-      report.dataset.key = reportKey;
-      report.replaceChildren(...(state.report ?? []).map(interval => {
-        const details = doc.createElement('details');
-        const summary = doc.createElement('summary');
-        const count = interval.topics.reduce((total, topic) => total + topic.questions.reduce((n, question) => n + question.count, 0), 0);
-        summary.textContent = `${interval.label} · вопросов: ${count}`;
-        details.append(summary);
-        for (const topic of interval.topics) {
-          const heading = doc.createElement('h3'); heading.textContent = topic.label; details.append(heading);
-          const list = doc.createElement('ul');
-          for (const question of topic.questions) {
-            const item = doc.createElement('li'); item.textContent = `${question.text}${question.count > 1 ? ` · ${question.count}` : ''}`; list.append(item);
-          }
-          details.append(list);
-        }
-        return details;
-      }));
-    }
+      get('report').hidden = !state.ended;
+      const totals = state.lessonTotals;
+      const remaining = totals ? totals.collected - totals.analyzed : 0;
+      const duration = totals
+        ? new Intl.NumberFormat('ru-RU', { style: 'unit', unit: 'minute', unitDisplay: 'short' }).format(
+            Math.floor(totals.durationSeconds / 60)
+          ) +
+          ' ' +
+          (totals.durationSeconds % 60) +
+          ' сек.'
+        : '';
+      setText(
+        'report-totals',
+        totals
+          ? 'Длительность: ' +
+              duration +
+              ' · Новых сообщений: ' +
+              totals.collected +
+              ' · Обработано: ' +
+              totals.analyzed
+          : ''
+      );
+      setText(
+        'report-summary',
+        !totals
+          ? ''
+          : !totals.collected
+            ? 'За пару новых сообщений не обнаружено.'
+            : !totals.analyzed
+              ? 'Результаты анализа пока отсутствуют.'
+              : 'Среди обработанных сообщений: вопросов ' +
+                totals.questions +
+                ', технических жалоб ' +
+                totals.technicalIssues +
+                '.'
+      );
+      const incomplete = 'Отчёт неполный. Без анализа: ' + remaining + '.';
+      setText(
+        'report-status',
+        state.analysisBusy
+          ? 'Анализируем оставшиеся сообщения: ' + remaining + '.'
+          : remaining
+            ? incomplete + (state.analysisError ? ' ' + state.analysisError : '')
+            : ''
+      );
+      get('report-questions-heading').hidden = !state.report?.length;
+      const reportIssues = state.compiledTechnicalIssues ?? [];
+      get('report-issues-heading').hidden = !(state.ended && reportIssues.length);
+      const issuesList = get('report-issues');
+      const issueKeyForReport = JSON.stringify(state.ended ? reportIssues : []);
+      if (issuesList.dataset.key !== issueKeyForReport) {
+        issuesList.dataset.key = issueKeyForReport;
+        issuesList.replaceChildren(
+          ...(state.ended ? reportIssues : []).map((issue) => {
+            const row = doc.createElement('li');
+            row.textContent = issue.text + ' · ' + issue.eventIds.length;
+            return row;
+          })
+        );
+      }
+      const report = get('report-intervals');
+      const reportKey = JSON.stringify(state.report ?? []);
+      if (report.dataset.key !== reportKey) {
+        report.dataset.key = reportKey;
+        report.replaceChildren(
+          ...(state.report ?? []).map((interval) => {
+            const details = doc.createElement('details');
+            const summary = doc.createElement('summary');
+            const count = interval.topics.reduce(
+              (total, topic) => total + topic.questions.reduce((n, question) => n + question.count, 0),
+              0
+            );
+            summary.textContent = `${interval.label} · вопросов: ${count}`;
+            details.append(summary);
+            for (const topic of interval.topics) {
+              const heading = doc.createElement('h3');
+              heading.textContent = topic.label;
+              details.append(heading);
+              const list = doc.createElement('ul');
+              for (const question of topic.questions) {
+                const item = doc.createElement('li');
+                item.textContent = `${question.text}${question.count > 1 ? ` · ${question.count}` : ''}`;
+                list.append(item);
+              }
+              details.append(list);
+            }
+            return details;
+          })
+        );
+      }
 
       const questions = get('questions');
       const questionKey = JSON.stringify(state.compiledQuestions ?? []);

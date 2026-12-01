@@ -6,7 +6,6 @@
   "description": "Панель управления занятием в Яндекс Телемосте.",
   "background": {"service_worker":"background.js"},
   "permissions": ["storage"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "options_page": "options.html",
   "minimum_chrome_version": "120",
   "content_scripts": [{

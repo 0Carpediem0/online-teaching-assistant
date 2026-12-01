@@ -6,9 +6,12 @@ import { AnalysisSession, type AnalysisResponse } from './analysis';
 
 function describeAnalysisError(code: string): string {
   switch (code) {
-    case 'unauthorized': return 'Не принят ключ доступа к серверу. Проверьте параметры расширения.';
-    case 'model_provider_http_error': return 'API модели вернул ошибку. Проверьте ключ, баланс и выбранную модель.';
-    case 'model_provider_unavailable': return 'Не удалось связаться с API модели. Проверьте сеть и журналы backend.';
+    case 'unauthorized':
+      return 'Не принят ключ доступа к серверу. Проверьте параметры расширения.';
+    case 'model_provider_http_error':
+      return 'API модели вернул ошибку. Проверьте ключ, баланс и выбранную модель.';
+    case 'model_provider_unavailable':
+      return 'Не удалось связаться с API модели. Проверьте сеть и журналы backend.';
     case 'invalid_request':
       return 'Сервис отклонил пакет сообщений (400).';
     case 'invalid_model_json':
@@ -39,6 +42,7 @@ if (!context.teacherAssistantStarted) {
     messages: ObservedMessage[] = [],
     stop: (() => void) | undefined;
   let analysisSession: AnalysisSession | undefined;
+  let endedAt: number | undefined;
   let analysisBusy = false,
     analysisError = '';
   let analysisTimer: number | undefined, analysisDueAt: number | undefined;
@@ -80,6 +84,7 @@ if (!context.teacherAssistantStarted) {
       error = '';
       active = true;
       ended = false;
+      endedAt = undefined;
       stop = new TelemostAdapter().observeChat(
         (chatState) => {
           chat = chatState;
@@ -96,11 +101,13 @@ if (!context.teacherAssistantStarted) {
       render();
     },
     stop: () => {
+      if (!active) return;
       clearAnalysisTimer();
       stop?.();
       stop = undefined;
       active = false;
       ended = true;
+      endedAt = Date.now();
       render();
       if (!analysisBusy) runAnalysis();
     },
@@ -195,14 +202,17 @@ if (!context.teacherAssistantStarted) {
             !analysisError &&
             analysisTimer === undefined &&
             session.getEvents().some((event) => event.processingStatus === 'pending')
-          )
-            { if (ended) runAnalysis(); else scheduleAnalysis(); }
+          ) {
+            if (ended) runAnalysis();
+            else scheduleAnalysis();
+          }
           render();
         }
         reply?.(snapshot());
       });
   }
   function snapshot() {
+    const analysisSummary = analysisSession?.getSummary();
     return {
       deviceCheck,
       active,
@@ -223,8 +233,12 @@ if (!context.teacherAssistantStarted) {
       compiledQuestions: analysisSession?.getDisplayQuestions() ?? [],
       compiledTechnicalIssues: analysisSession?.getDisplayTechnicalIssues() ?? [],
       analysisDueAt,
-      report: analysisSession?.getReport(),
-      analysisSummary: analysisSession?.getSummary()
+      report: ended ? analysisSession?.getReport() : undefined,
+      lessonTotals:
+        endedAt !== undefined && analysisSummary
+          ? analysisSession?.getLessonTotals(endedAt, analysisSummary)
+          : undefined,
+      analysisSummary
     };
   }
   function render() {

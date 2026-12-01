@@ -4,11 +4,12 @@ import { DEFAULT_ANALYSIS_API_URL, resolveAnalysisEndpoint } from './analysis-en
 assert.deepEqual(resolveAnalysisEndpoint(), {
   url: DEFAULT_ANALYSIS_API_URL, hostPermission: 'http://127.0.0.1:8787/*'
 });
-assert.deepEqual(resolveAnalysisEndpoint('https://analysis.example.org:8443/assistant/v1/analyze'), {
-  url: 'https://analysis.example.org:8443/assistant/v1/analyze',
-  hostPermission: 'https://analysis.example.org:8443/*'
+assert.deepEqual(resolveAnalysisEndpoint('http://localhost:9000/v1/analyze'), {
+  url: 'http://localhost:9000/v1/analyze',
+  hostPermission: 'http://localhost:9000/*'
 });
 for (const invalid of [
+  'https://analysis.example.org/v1/analyze', 'http://localhost/prefix/v1/analyze',
   '', 'analysis.example.org/v1/analyze', 'http://analysis.example.org/v1/analyze',
   'https://user:secret@analysis.example.org/v1/analyze',
   'https://analysis.example.org/v1/analyze?token=secret',

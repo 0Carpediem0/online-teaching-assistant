@@ -1,7 +1,6 @@
 services:
   ollama:
     image: ollama/ollama:latest
-    profiles: ["ollama"]
     restart: unless-stopped
     volumes:
       - ollama-models:/root/.ollama
@@ -17,10 +16,9 @@ services:
     environment:
       ANALYSIS_HOST: 0.0.0.0
       ANALYSIS_PORT: 8787
-      ANALYSIS_PROVIDER: ${ANALYSIS_PROVIDER:-deepseek}
+      ANALYSIS_PROVIDER: ollama
       ANALYSIS_API_TOKEN: ${ANALYSIS_API_TOKEN:?Задайте ANALYSIS_API_TOKEN в .env}
-      ANALYSIS_MODEL: ${ANALYSIS_MODEL:-deepseek-flash}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ANALYSIS_MODEL: ${ANALYSIS_MODEL:-qwen3.5:9b-q4_K_M}
       OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
     ports:
       - "127.0.0.1:8787:8787"

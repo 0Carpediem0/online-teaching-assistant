@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
+import { resolveAnalysisEndpoint } from './analysis-endpoint.mjs';
+
+const { url } = resolveAnalysisEndpoint(process.env.ANALYSIS_API_URL);
+const headers = { 'content-type': 'application/json' };
+if (process.env.ANALYSIS_API_TOKEN) headers.authorization = 'Bearer ' + process.env.ANALYSIS_API_TOKEN;
 
 const built = await build({
   entryPoints: ['./src/analysis.ts'],
@@ -31,9 +36,9 @@ for (const [eventId, text, platformTime] of [
 const request = session.prepareBatch();
 assert.ok(request);
 const started = Date.now();
-const response = await fetch(process.env.ANALYSIS_API_URL ?? 'http://127.0.0.1:8787/v1/analyze', {
+const response = await fetch(url, {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
+  headers,
   body: JSON.stringify(request),
   signal: AbortSignal.timeout(125_000)
 });
@@ -82,9 +87,9 @@ single.add({
 });
 const singleRequest = single.prepareBatch();
 assert.ok(singleRequest);
-const singleResponse = await fetch(process.env.ANALYSIS_API_URL ?? 'http://127.0.0.1:8787/v1/analyze', {
+const singleResponse = await fetch(url, {
   method: 'POST',
-  headers: { 'content-type': 'application/json' },
+  headers,
   body: JSON.stringify(singleRequest),
   signal: AbortSignal.timeout(125_000)
 });

@@ -7,17 +7,15 @@ import { validateResponse } from '../src/analysis';
 const host = process.env.ANALYSIS_HOST ?? '127.0.0.1';
 const port = Number(process.env.ANALYSIS_PORT ?? 8787);
 const provider = process.env.ANALYSIS_PROVIDER ?? 'ollama';
-if (provider !== 'ollama' && provider !== 'deepseek') throw new Error('ANALYSIS_PROVIDER must be ollama or deepseek');
-const model = process.env.ANALYSIS_MODEL ?? (provider === 'deepseek' ? 'deepseek-flash' : 'qwen3.5:9b-q4_K_M');
+if (provider !== 'ollama') throw new Error('This release only supports Ollama');
+const model = process.env.ANALYSIS_MODEL ?? 'qwen3.5:9b-q4_K_M';
 const ollamaUrl = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 const apiToken = process.env.ANALYSIS_API_TOKEN ?? '';
-const deepseekApiKey = process.env.DEEPSEEK_API_KEY ?? '';
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid ANALYSIS_PORT');
 const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1';
 if (!isLoopback && apiToken.length < 32) throw new Error('ANALYSIS_API_TOKEN must contain at least 32 characters when listening beyond loopback');
-if (provider === 'deepseek' && !deepseekApiKey) throw new Error('DEEPSEEK_API_KEY is required when ANALYSIS_PROVIDER=deepseek');
 const ollama = new URL(ollamaUrl);
-if (ollama.hostname !== '127.0.0.1' && ollama.hostname !== 'localhost' && ollama.hostname !== '::1' && ollama.hostname !== 'ollama')
+if (ollama.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]', 'ollama'].includes(ollama.hostname))
   throw new Error('OLLAMA_URL must point to a local service');
 
 const format = {
@@ -73,13 +71,10 @@ async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
   for (let attempt = 0; attempt < 2; attempt++) {
   let response: Response;
   try {
-    response = await fetch(provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : new URL('/api/chat', ollama), {
-      method: 'POST', headers: { 'content-type': 'application/json',
-        ...(provider === 'deepseek' ? { authorization: `Bearer ${deepseekApiKey}` } : {}) },
+    response = await fetch(new URL('/api/chat', ollama), {
+      method: 'POST', headers: { 'content-type': 'application/json' }, redirect: 'error',
       signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-      body: JSON.stringify(provider === 'deepseek'
-        ? { model, messages, stream: false, thinking: { type: 'disabled' }, response_format: { type: 'json_object' }, max_tokens: 4096 }
-        : { model, stream: false, think: false, format, options: { temperature: 0, num_ctx: 8192 }, messages })
+      body: JSON.stringify({ model, stream: false, think: false, format, options: { temperature: 0, num_ctx: 8192 }, messages })
     });
   } catch (error) {
     process.stderr.write(`Model provider connection failed (${error instanceof Error ? error.name : 'unknown'})\n`);
@@ -87,12 +82,8 @@ async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
     throw new Error('model_provider_unavailable');
   }
   if (!response.ok) throw new Error(`Model HTTP ${response.status}`);
-  const payload = provider === 'deepseek'
-    ? await response.json() as { choices?: { message?: { content?: string | null } }[] }
-    : await response.json() as { message?: { content?: string } };
-  const content = provider === 'deepseek'
-    ? payload.choices?.[0]?.message?.content
-    : payload.message?.content;
+  const payload = await response.json() as { message?: { content?: string } };
+  const content = payload.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('Model returned no content');
   try {
     const result: unknown = JSON.parse(content);

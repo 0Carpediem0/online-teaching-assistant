@@ -65,6 +65,28 @@ try {
     }
   }
   console.log('Diagnostic cards visible: idle, running, done, stale; stale results retained and labelled.');
+  await page.locator('#back-diagnostics').click();
+  await page.evaluate(() => {
+    window.testView.render({
+      ...window.testState,
+      ended: true,
+      analysisPending: 1,
+      analysisError: 'Ollama недоступна.',
+      lessonTotals: { durationSeconds: 123, collected: 4, analyzed: 3, questions: 2, technicalIssues: 1 },
+      compiledTechnicalIssues: [{ issueId: 'audio', text: 'Нет звука', eventIds: ['tech'] }],
+      report: [{ label: '10:40–10:45', topics: [{ label: 'Сдача работы', questions: [{ text: 'Как сдать работу?', count: 2 }] }] }]
+    });
+  });
+  assert.equal(await page.locator('#report').isVisible(), true);
+  assert.match(await page.locator('#report-totals').innerText(), /2\s*мин.*3 сек.*Новых сообщений: 4.*Обработано: 3/);
+  assert.match(await page.locator('#report-status').innerText(), /Отчёт неполный.*Без анализа: 1/);
+  assert.match(await page.locator('#report-issues').innerText(), /Нет звука/);
+  await page.locator('#report-intervals summary').click();
+  assert.match(await page.locator('#report-intervals').innerText(), /Как сдать работу\?/);
+  assert.equal(await page.locator('#analyze').isEnabled(), true);
+  await page.evaluate(() => window.testView.render({ ...window.testState, active: true }));
+  assert.equal(await page.locator('#report').isVisible(), false);
+  console.log('Lesson report: duration, partial results, questions, issues, retry and reset verified.');
 } finally {
   await browser.close();
 }

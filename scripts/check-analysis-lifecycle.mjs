@@ -14,6 +14,7 @@ const mocks = {
     getDisplayTechnicalIssues() { return []; }
     getSummary() { return {}; }
     getReport() { return []; }
+    getLessonTotals() { return { durationSeconds: 0, collected: this.events.length, analyzed: 0, questions: 0, technicalIssues: 0 }; }
     accept() {}
     retry() {}
   }`

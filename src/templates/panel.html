@@ -50,7 +50,16 @@
       <button id="open-diagnostics" class="diagnostics-link" type="button">Проверка связи ↗</button>
     </div>
     <div class="col-right">
-      <section id="report" hidden aria-label="Итоговый отчёт"><div class="section-head"><h2>Итог по вопросам</h2></div><p id="report-status" role="status"></p><div id="report-intervals"></div></section>
+      <section id="report" hidden aria-label="Итоговый отчёт">
+        <div class="section-head"><h2>Итоговый отчёт</h2></div>
+        <p id="report-totals"></p>
+        <p id="report-summary"></p>
+        <p id="report-status" role="status"></p>
+        <h3 id="report-questions-heading" hidden>Вопросы по времени и темам</h3>
+        <div id="report-intervals"></div>
+        <h3 id="report-issues-heading" hidden>Технические жалобы</h3>
+        <ul id="report-issues"></ul>
+      </section>
       <div class="analysis-feed" aria-label="Результаты анализа">
         <div class="section-head"><h2>Анализ вопросов</h2></div>
         <button id="analyze" class="primary" type="button">Анализировать сейчас</button>

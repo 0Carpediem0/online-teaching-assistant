@@ -7,7 +7,8 @@ const packageJson = JSON.parse(await readFile('package.json', 'utf8'));
 const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8'));
 assert.equal(manifest.version, packageJson.version, 'Build version differs from package version');
 assert.deepEqual(manifest.host_permissions, [endpoint.hostPermission], 'Build permission differs from configured backend');
-for (const file of ['background.js', 'content.js', 'device-probe.js', 'popup.js', 'popup.html', 'popup.css']) {
+assert.equal(manifest.optional_host_permissions, undefined, 'Local build must not request additional hosts');
+for (const file of ['background.js', 'content.js', 'device-probe.js', 'popup.js', 'popup.html', 'popup.css', 'options.js', 'options.html', 'options.css']) {
   assert.ok((await stat(`dist/${file}`)).size > 0, `Missing or empty build file: ${file}`);
 }
 const background = await readFile('dist/background.js', 'utf8');

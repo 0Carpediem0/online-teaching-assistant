@@ -37,7 +37,17 @@ export interface AnalysisResponse {
 export interface AnalysisClient {
   analyze(request: AnalysisRequest): Promise<AnalysisResponse>;
 }
-export interface ReportInterval { label: string; topics: { label: string; questions: { text: string; count: number }[] }[] }
+export interface ReportInterval {
+  label: string;
+  topics: { label: string; questions: { text: string; count: number }[] }[];
+}
+export interface LessonTotals {
+  durationSeconds: number;
+  collected: number;
+  analyzed: number;
+  questions: number;
+  technicalIssues: number;
+}
 export interface QuestionBucket {
   from: string;
   to: string;
@@ -98,11 +108,27 @@ export class AnalysisSession {
   getDisplayTechnicalIssues(): AnalysisResponse['compiledTechnicalIssues'] {
     return this.getResults().flatMap((response) => response.compiledTechnicalIssues);
   }
+  getLessonTotals(endedAt: number, summary: AnalysisSummary): LessonTotals {
+    let analyzed = 0;
+    for (const event of this.events.values()) {
+      if (event.processingStatus === 'analyzed') analyzed++;
+    }
+    return {
+      durationSeconds: Math.max(0, Math.floor((endedAt - Date.parse(this.startedAt)) / 1000)),
+      collected: this.events.size,
+      analyzed,
+      questions: summary.questionCount,
+      technicalIssues: summary.technicalIssueCount
+    };
+  }
   getReport(): ReportInterval[] {
     const intervals = new Map<number | null, Map<string, Map<string, number>>>();
     for (const response of this.results.values()) {
       for (const question of response.compiledQuestions) {
-        const topic = response.topics.find(item => item.topicId === question.topicId && item.kind === 'question')?.label.trim() || 'Без указанной темы';
+        const topic =
+          response.topics
+            .find((item) => item.topicId === question.topicId && item.kind === 'question')
+            ?.label.trim() || 'Без указанной темы';
         for (const id of question.eventIds) {
           const event = this.events.get(id);
           if (!event) continue;
@@ -116,11 +142,17 @@ export class AnalysisSession {
         }
       }
     }
-    const time = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-    return [...intervals].sort(([a], [b]) => a === null ? 1 : b === null ? -1 : a - b).map(([minute, topics]) => ({
-      label: minute === null ? 'Время не указано' : `${time(minute)}–${time(minute + 5)}`,
-      topics: [...topics].map(([label, questions]) => ({ label, questions: [...questions].map(([text, count]) => ({ text, count })) }))
-    }));
+    const time = (minute: number) =>
+      `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+    return [...intervals]
+      .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a - b))
+      .map(([minute, topics]) => ({
+        label: minute === null ? 'Время не указано' : `${time(minute)}–${time(minute + 5)}`,
+        topics: [...topics].map(([label, questions]) => ({
+          label,
+          questions: [...questions].map(([text, count]) => ({ text, count }))
+        }))
+      }));
   }
   getSummary(): AnalysisSummary {
     const kinds = new Map(

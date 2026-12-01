@@ -10,12 +10,12 @@ export function resolveAnalysisEndpoint(value = DEFAULT_ANALYSIS_API_URL) {
   if (url.username || url.password || url.search || url.hash) {
     throw new Error('ANALYSIS_API_URL must not contain credentials, query parameters or a fragment');
   }
-  if (!url.pathname.endsWith('/v1/analyze')) {
-    throw new Error('ANALYSIS_API_URL must end with /v1/analyze');
+  if (url.pathname !== '/v1/analyze') {
+    throw new Error('ANALYSIS_API_URL must use /v1/analyze');
   }
   const local = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) {
-    throw new Error('ANALYSIS_API_URL requires HTTPS outside localhost');
+  if (!local || url.protocol !== 'http:') {
+    throw new Error('ANALYSIS_API_URL must point to HTTP on localhost or 127.0.0.1');
   }
   return { url: url.href, hostPermission: `${url.origin}/*` };
 }
