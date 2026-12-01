@@ -7,4 +7,6 @@ const child = spawn(process.execPath, [resolve('dist-server/index.js')], {
     ANALYSIS_MODEL: process.env.ANALYSIS_MODEL ?? 'freehuntx/qwen3-coder:8b',
     OLLAMA_URL: 'http://127.0.0.1:11434' }
 });
-child.on('exit', code => { process.exitCode = code ?? 1; });
+child.on('exit', (code) => {
+  process.exitCode = code ?? 1;
+});
