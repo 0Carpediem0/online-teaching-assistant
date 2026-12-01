@@ -21,6 +21,7 @@ export interface AnalysisResponse {
   topics: { topicId: string; label: string; kind: 'question' | 'technical_issue'; eventIds: string[] }[];
 }
 export interface AnalysisClient { analyze(request: AnalysisRequest): Promise<AnalysisResponse> }
+export interface ReportInterval { label: string; topics: { label: string; questions: { text: string; count: number }[] }[] }
 export interface QuestionBucket { from: string; to: string; questionCount: number }
 export interface AnalysisSummary {
   questionCount: number; technicalIssueCount: number; uncertainCount: number;
@@ -58,6 +59,30 @@ export class AnalysisSession {
   getResults(): AnalysisResponse[] { return [...this.results.values()]; }
   getDisplayQuestions(): AnalysisResponse['compiledQuestions'] { return this.getResults().flatMap(response => response.compiledQuestions); }
   getDisplayTechnicalIssues(): AnalysisResponse['compiledTechnicalIssues'] { return this.getResults().flatMap(response => response.compiledTechnicalIssues); }
+  getReport(): ReportInterval[] {
+    const intervals = new Map<number | null, Map<string, Map<string, number>>>();
+    for (const response of this.results.values()) {
+      for (const question of response.compiledQuestions) {
+        const topic = response.topics.find(item => item.topicId === question.topicId && item.kind === 'question')?.label.trim() || 'Без указанной темы';
+        for (const id of question.eventIds) {
+          const event = this.events.get(id);
+          if (!event) continue;
+          const minute = event.platformTime.minuteOfDay;
+          const bucket = minute === null ? null : Math.floor(minute / 5) * 5;
+          if (!intervals.has(bucket)) intervals.set(bucket, new Map());
+          const topics = intervals.get(bucket)!;
+          if (!topics.has(topic)) topics.set(topic, new Map());
+          const questions = topics.get(topic)!;
+          questions.set(question.text, (questions.get(question.text) ?? 0) + 1);
+        }
+      }
+    }
+    const time = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+    return [...intervals].sort(([a], [b]) => a === null ? 1 : b === null ? -1 : a - b).map(([minute, topics]) => ({
+      label: minute === null ? 'Время не указано' : `${time(minute)}–${time(minute + 5)}`,
+      topics: [...topics].map(([label, questions]) => ({ label, questions: [...questions].map(([text, count]) => ({ text, count })) }))
+    }));
+  }
   getSummary(): AnalysisSummary {
     const kinds = new Map(this.getResults().flatMap(response => response.messageResults).map(result => [result.eventId, result.kind]));
     const questionBuckets = new Map<number, number>();

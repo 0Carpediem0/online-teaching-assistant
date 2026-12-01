@@ -13,6 +13,7 @@ const mocks = {
     getDisplayQuestions() { return []; }
     getDisplayTechnicalIssues() { return []; }
     getSummary() { return {}; }
+    getReport() { return []; }
     accept() {}
     retry() {}
   }`
@@ -44,7 +45,9 @@ assert.equal(callbacks.size, 1, 'Новое сообщение должно за
 const pending = [...callbacks.values()][0];
 send('stop');
 assert.equal(callbacks.size, 0, 'Завершение занятия должно отменить таймер');
-pending(); // Даже если callback уже попал в очередь событий, запрос не должен уйти.
+pending(); // Уже начатый анализ не должен дублироваться.
+assert.equal(analysisRequests, 1, 'После завершения запускается анализ оставшихся сообщений');
+await new Promise(resolve => setTimeout(resolve, 0));
 send('analyze');
-assert.equal(analysisRequests, 0, 'После завершения занятия запросы не отправляются');
+assert.equal(analysisRequests, 2, 'После ошибки анализ можно повторить');
 console.log('Analysis lifecycle check passed');

@@ -4,15 +4,17 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
 const token = 'test-token-0123456789-0123456789-abcdef';
+let calls = 0;
 const mock = createServer(async (req, res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const { messages } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const request = JSON.parse(messages[1].content);
+  calls++;
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify({ message: { content: JSON.stringify({
     schemaVersion: '1.0', analysisId: request.analysisId,
-    messageResults: [{ eventId: 'event-1', revision: 1, kind: 'other', topicId: null, confidence: 1 }],
+    messageResults: calls === 1 ? [] : [{ eventId: 'event-1', revision: 1, kind: 'other', topicId: null, confidence: 1 }],
     compiledQuestions: [], compiledTechnicalIssues: [], topics: []
   }) } }));
 });
@@ -67,6 +69,7 @@ try {
   const response = await post(JSON.stringify(request));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).analysisId, request.analysisId);
+  assert.equal(calls, 2, 'Некорректный ответ модели должен вызвать повторный запрос');
   console.log('Backend smoke check passed: health, auth, input limits, analysis');
 } finally {
   child.kill('SIGTERM');

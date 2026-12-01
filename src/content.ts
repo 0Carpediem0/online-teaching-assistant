@@ -28,7 +28,7 @@ if (!context.teacherAssistantStarted) {
  const actions={
   toggle:()=>{shown=!shown;render();},
   start:()=>{if(active)return;clearAnalysisTimer();messages=[];analysisSession=new AnalysisSession();analysisBusy=false;analysisError='';error='';active=true;ended=false;stop=new TelemostAdapter().observeChat(v=>{chat=v;render();},m=>{messages.push(m);if(analysisSession?.add(m))scheduleAnalysis();render();});render();},
-  stop:()=>{clearAnalysisTimer();stop?.();stop=undefined;active=false;ended=true;render();},
+  stop:()=>{clearAnalysisTimer();stop?.();stop=undefined;active=false;ended=true;render();if(!analysisBusy)runAnalysis();},
   history:(v:boolean)=>{history=v;render();},
   pip:async(v:boolean)=>{if(!v){pipPreferred=false;error='';pip?.close();render();return;}if(busy||pip||!api)return;busy=true;error='';render();try{
    const opened=await api.requestWindow({width:320,height:420});if(!pipPreferred){opened.close();return;}pip=opened;pip.document.title='Чат занятия';pipView=createChatView(pip.document);
@@ -42,7 +42,7 @@ if (!context.teacherAssistantStarted) {
   analysisTimer=window.setTimeout(()=>{analysisTimer=undefined;analysisDueAt=undefined;void runAnalysis();},300_000);
  }
  function runAnalysis(reply?:(value:unknown)=>void){
-  if(!active||analysisBusy||!analysisSession){reply?.(snapshot());return;}
+  if((!active&&!ended)||analysisBusy||!analysisSession){reply?.(snapshot());return;}
   const session=analysisSession,request=session.prepareBatch();
   if(!request){reply?.(snapshot());return;}
   clearAnalysisTimer();analysisBusy=true;analysisError='';render();
@@ -60,14 +60,14 @@ if (!context.teacherAssistantStarted) {
      reason==='ollama_unavailable'||reason==='ollama_http_error'?'Ollama недоступна или не нашла модель. Проверьте терминал сервиса.':
      'Локальный сервис недоступен или ответ не принят. Проверьте терминал и повторите.';
   }}).finally(()=>{if(analysisSession===session){analysisBusy=false;
-   if(!analysisError&&analysisTimer===undefined&&session.getEvents().some(event=>event.processingStatus==='pending'))scheduleAnalysis();
+   if(!analysisError&&analysisTimer===undefined&&session.getEvents().some(event=>event.processingStatus==='pending')){if(ended)runAnalysis();else scheduleAnalysis();}
    render();}reply?.(snapshot());});
  }
  function snapshot(){return {deviceCheck,active,ended,shown:true,history,busy,chat,error,pip:Boolean(pip),pipPreferred,supported:Boolean(api),messages,
   analysisBusy,analysisError,analysisPending:analysisSession?.getEvents().filter(e=>e.processingStatus==='pending').length??0,
   compiledQuestions:analysisSession?.getDisplayQuestions()??[],
   compiledTechnicalIssues:analysisSession?.getDisplayTechnicalIssues()??[],analysisDueAt,
-  analysisSummary:analysisSession?.getSummary()};}
+  report:analysisSession?.getReport(),analysisSummary:analysisSession?.getSummary()};}
  function render(){pipView?.render(snapshot());}
  chrome.runtime.onMessage.addListener((m,_sender,reply)=>{
   if(m.type==='teacher-analysis-snapshot'){reply({schemaVersion:'1.0',sessionId:analysisSession?.sessionId ?? null,events:analysisSession?.getEvents() ?? []});return;}
@@ -94,5 +94,5 @@ if (!context.teacherAssistantStarted) {
   if(m.command==='pip'){pipPreferred=m.value===true;if(active){void actions.pip(pipPreferred).then(()=>reply(snapshot()));return true;}}
   reply(snapshot());
  });
- window.addEventListener('pagehide',()=>{clearAnalysisTimer();actions.stop();pip?.close();});render();
+ window.addEventListener('pagehide',()=>{clearAnalysisTimer();stop?.();pip?.close();});render();
 }

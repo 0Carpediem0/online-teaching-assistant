@@ -32,6 +32,7 @@ assert.throws(() => validateResponse(request, { ...response, analysisId: 'wrong'
 assert.throws(() => validateResponse(request, { ...response, compiledQuestions: [{ ...response.compiledQuestions[0], eventIds: ['unknown'] }] }));
 session.accept(request, response);
 assert.equal(session.getDisplayQuestions().length, 1);
+assert.deepEqual(session.getReport(), [{ label: '10:40–10:45', topics: [{ label: 'Сдача работы', questions: [{ text: 'Как сдать работу?', count: 2 }] }] }]);
 assert.deepEqual(session.getDisplayTechnicalIssues().map(issue => issue.text), ['Нет звука']);
 assert.deepEqual(session.getSummary(), {
   questionCount: 2, technicalIssueCount: 1, uncertainCount: 0,
