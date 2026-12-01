@@ -4,7 +4,7 @@ const tokenField = document.querySelector<HTMLInputElement>('#token')!;
 const statusMessage = document.querySelector<HTMLElement>('#status')!;
 
 void chrome.storage.local.get(['analysisEndpoint', 'analysisToken']).then(settings => {
-  endpointField.value = typeof settings.analysisEndpoint === 'string' ? settings.analysisEndpoint : 'http://127.0.0.1:8787';
+  endpointField.value = typeof settings.analysisEndpoint === 'string' ? settings.analysisEndpoint : __ANALYSIS_API_URL__.replace(/\/v1\/analyze$/, '');
   tokenField.value = typeof settings.analysisToken === 'string' ? settings.analysisToken : '';
 });
 
