@@ -1,0 +1,19 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+const batches = [
+ ['Учебные вопросы', [['Когда дедлайн домашки?','question','deadline'],['До какого числа сдаём дз?','question','deadline'],['Куда загружать работу?','question','place'],['На какой сайт отправлять задание?','question','place'],['Можно сдать в PDF?','question','format'],['Сколько баллов за работу?','question','points'],['Спасибо за объяснение','other',null],['Я записал','other',null]]],
+ ['Технические проблемы', [['Вас совсем не слышно','technical_issue','audio'],['Пропал звук у лектора','technical_issue','audio'],['Картинка зависла','technical_issue','video'],['Видео замерло','technical_issue','video'],['Не открывается ссылка на встречу','technical_issue','connect'],['Не могу войти по ссылке','technical_issue','connect'],['Теперь слышно хорошо','other',null],['Всем привет','other',null]]],
+ ['Опечатки и разговорные', [['когда здовать лабу','question','deadline'],['до скольки срок сдачи лабы','question','deadline'],['какой фаил прикреплять','question','file'],['а какой формат файла нужен','question','file'],['препод звук пропал','technical_issue','audio'],['ниче не слышна','technical_issue','audio'],['спс понятно','other',null],['щас вернусь','other',null]]],
+ ['Различение близких тем', [['Почему здесь минус?','question','minus'],['Откуда взялось число в формуле?','question','number'],['Когда сдавать отчёт?','question','report'],['Когда сдавать презентацию?','question','presentation'],['Почему не слышно преподавателя?','technical_issue','audio'],['Почему не видно экран?','technical_issue','screen'],['Можно пересдать работу?','question','retake'],['Можно сдать работу позже?','question','late']]],
+ ['Неоднозначные реплики', [['Что?','uncertain',null],['А это?','uncertain',null],['Не понял','uncertain',null],['Да','other',null],['Нет','other',null],['Ок','other',null],['Вы можете повторить определение?','question','repeat'],['Можете ещё раз объяснить термин?','question','repeat']]],
+ ['Границы категорий', [['Не слышно, когда дедлайн?','technical_issue','audio'],['Скажите, почему звук пропадает?','technical_issue','audio'],['Где найти запись лекции?','question','recording'],['Где взять материалы к занятию?','question','materials'],['Звук теперь работает','other',null],['Ссылку получил, спасибо','other',null],['Экран не показывается','technical_issue','screen'],['Не видно демонстрацию экрана','technical_issue','screen']]]
+];
+const env=Object.fromEntries((await readFile('.env','utf8')).split(/\r?\n/).filter(x=>/^[A-Z_]+=/.test(x)).map(x=>{let i=x.indexOf('=');return [x.slice(0,i),x.slice(i+1).trim()]}));
+const results=[];
+for (let n=0;n<batches.length;n++) {
+ const [name,rows]=batches[n]; const cases=rows.map(([text,kind,group],i)=>({id:`b${n+1}-${i+1}`,text,kind,group}));
+ const request={schemaVersion:'1.0',analysisId:randomUUID(),session:{sessionId:randomUUID(),startedAt:new Date().toISOString(),timeZone:'Asia/Yekaterinburg'},task:{type:'classify_and_group_messages',timeBucketMinutes:5},messages:cases.map(x=>({eventId:x.id,revision:1,text:x.text,platformTime:'10:42'}))};
+ const start=performance.now(); let entry={name,cases};
+ try { const response=await fetch('http://127.0.0.1:8787/v1/analyze',{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${env.ANALYSIS_API_TOKEN}`},body:JSON.stringify(request),signal:AbortSignal.timeout(125000)}); const data=await response.json(); entry={...entry,status:response.status,latencyMs:Math.round(performance.now()-start),data}; } catch(e) {entry={...entry,error:e.name,latencyMs:Math.round(performance.now()-start)}}
+ results.push(entry); await writeFile('documentation/local-model-results.json',JSON.stringify({model:env.ANALYSIS_MODEL,date:'2026-12-01',results},null,2)); console.log(`${n+1}/${batches.length} ${name}: ${entry.status ?? entry.error}, ${entry.latencyMs} ms`);
+}

@@ -1,3 +1,4 @@
+import noticeTemplate from './templates/notice.html';
 import { tokens } from './styles';
 
 export type Notice = {
@@ -7,7 +8,6 @@ export type Notice = {
   tone: 'warning' | 'danger' | 'info';
 };
 
-/** A persistent, dismissible notification. Polling the same condition cannot reopen it. */
 export function createNotice(root: HTMLElement | ShadowRoot, id = 'notice') {
   const doc = root.ownerDocument;
   const style = doc.createElement('style');
@@ -21,22 +21,32 @@ export function createNotice(root: HTMLElement | ShadowRoot, id = 'notice') {
     @media(max-width:340px){.notice{left:12px;right:12px;padding:16px}.notice__head{gap:9px}.notice__title{font-size:14px}}
   `;
   const element = doc.createElement('aside');
-  element.id = id; element.className = 'notice'; element.hidden = true;
+  element.id = id;
+  element.className = 'notice';
+  element.hidden = true;
   element.setAttribute('role', 'alert');
   element.setAttribute('aria-atomic', 'true');
-  element.innerHTML = `<div class="notice__head"><span class="notice__icon" aria-hidden="true">!</span><p class="notice__title"></p><button class="notice__close" type="button" aria-label="Закрыть уведомление">×</button></div><p class="notice__message"></p>`;
+  element.innerHTML = noticeTemplate;
   root.append(style, element);
   const title = element.querySelector<HTMLElement>('.notice__title')!;
   const message = element.querySelector<HTMLElement>('.notice__message')!;
   let currentKey: string | undefined;
   let dismissed = false;
-  element.querySelector<HTMLButtonElement>('button')!.onclick = () => { dismissed = true; element.hidden = true; };
-  return { render(notice?: Notice) {
-    if (notice?.key !== currentKey) { currentKey = notice?.key; dismissed = false; }
-    element.hidden = !notice || dismissed;
-    if (!notice) return;
-    if (title.textContent !== notice.title) title.textContent = notice.title;
-    if (message.textContent !== notice.message) message.textContent = notice.message;
-    element.dataset.tone = notice.tone;
-  } };
+  element.querySelector<HTMLButtonElement>('button')!.onclick = () => {
+    dismissed = true;
+    element.hidden = true;
+  };
+  return {
+    render(notice?: Notice) {
+      if (notice?.key !== currentKey) {
+        currentKey = notice?.key;
+        dismissed = false;
+      }
+      element.hidden = !notice || dismissed;
+      if (!notice) return;
+      if (title.textContent !== notice.title) title.textContent = notice.title;
+      if (message.textContent !== notice.message) message.textContent = notice.message;
+      element.dataset.tone = notice.tone;
+    }
+  };
 }

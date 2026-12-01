@@ -1,0 +1,1061 @@
+{
+  "model": "freehuntx/qwen3-coder:8b",
+  "date": "2026-12-01",
+  "results": [
+    {
+      "name": "Учебные вопросы",
+      "cases": [
+        {
+          "id": "b1-1",
+          "text": "Когда дедлайн домашки?",
+          "kind": "question",
+          "group": "deadline"
+        },
+        {
+          "id": "b1-2",
+          "text": "До какого числа сдаём дз?",
+          "kind": "question",
+          "group": "deadline"
+        },
+        {
+          "id": "b1-3",
+          "text": "Куда загружать работу?",
+          "kind": "question",
+          "group": "place"
+        },
+        {
+          "id": "b1-4",
+          "text": "На какой сайт отправлять задание?",
+          "kind": "question",
+          "group": "place"
+        },
+        {
+          "id": "b1-5",
+          "text": "Можно сдать в PDF?",
+          "kind": "question",
+          "group": "format"
+        },
+        {
+          "id": "b1-6",
+          "text": "Сколько баллов за работу?",
+          "kind": "question",
+          "group": "points"
+        },
+        {
+          "id": "b1-7",
+          "text": "Спасибо за объяснение",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b1-8",
+          "text": "Я записал",
+          "kind": "other",
+          "group": null
+        }
+      ],
+      "status": 200,
+      "latencyMs": 24639,
+      "data": {
+        "analysisId": "4ae8f32c-67da-41ee-bc47-b06044923456",
+        "compiledQuestions": [
+          {
+            "eventIds": [
+              "b1-1",
+              "b1-2"
+            ],
+            "questionId": "q1",
+            "text": "Когда сдавать домашнее задание?",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b1-3",
+              "b1-4"
+            ],
+            "questionId": "q2",
+            "text": "Где загружать работу?",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b1-5"
+            ],
+            "questionId": "q3",
+            "text": "Можно ли сдать задание в формате PDF?",
+            "topicId": "t3"
+          },
+          {
+            "eventIds": [
+              "b1-6"
+            ],
+            "questionId": "q4",
+            "text": "Какой максимальный балл за задание?",
+            "topicId": "t4"
+          }
+        ],
+        "compiledTechnicalIssues": [],
+        "messageResults": [
+          {
+            "confidence": 1,
+            "eventId": "b1-1",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-2",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-3",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-4",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-5",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-6",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t4"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-7",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 1,
+            "eventId": "b1-8",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b1-1",
+              "b1-2"
+            ],
+            "kind": "question",
+            "label": "Срок сдачи домашнего задания",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b1-3",
+              "b1-4"
+            ],
+            "kind": "question",
+            "label": "Где загружать задание",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b1-5"
+            ],
+            "kind": "question",
+            "label": "Формат сдачи задания",
+            "topicId": "t3"
+          },
+          {
+            "eventIds": [
+              "b1-6"
+            ],
+            "kind": "question",
+            "label": "Оценка за задание",
+            "topicId": "t4"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Технические проблемы",
+      "cases": [
+        {
+          "id": "b2-1",
+          "text": "Вас совсем не слышно",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b2-2",
+          "text": "Пропал звук у лектора",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b2-3",
+          "text": "Картинка зависла",
+          "kind": "technical_issue",
+          "group": "video"
+        },
+        {
+          "id": "b2-4",
+          "text": "Видео замерло",
+          "kind": "technical_issue",
+          "group": "video"
+        },
+        {
+          "id": "b2-5",
+          "text": "Не открывается ссылка на встречу",
+          "kind": "technical_issue",
+          "group": "connect"
+        },
+        {
+          "id": "b2-6",
+          "text": "Не могу войти по ссылке",
+          "kind": "technical_issue",
+          "group": "connect"
+        },
+        {
+          "id": "b2-7",
+          "text": "Теперь слышно хорошо",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b2-8",
+          "text": "Всем привет",
+          "kind": "other",
+          "group": null
+        }
+      ],
+      "status": 200,
+      "latencyMs": 19708,
+      "data": {
+        "analysisId": "278f46f1-577f-4fa1-a067-a78976f99f94",
+        "compiledQuestions": [],
+        "compiledTechnicalIssues": [
+          {
+            "eventIds": [
+              "b2-1",
+              "b2-2"
+            ],
+            "issueId": "issue-1",
+            "text": "Проблема с звуком",
+            "topicId": "topic-1"
+          },
+          {
+            "eventIds": [
+              "b2-3",
+              "b2-4"
+            ],
+            "issueId": "issue-2",
+            "text": "Проблема с видео",
+            "topicId": "topic-2"
+          },
+          {
+            "eventIds": [
+              "b2-5",
+              "b2-6"
+            ],
+            "issueId": "issue-3",
+            "text": "Проблема с ссылкой",
+            "topicId": "topic-3"
+          }
+        ],
+        "messageResults": [
+          {
+            "confidence": 1,
+            "eventId": "b2-1",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-2",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-3",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-4",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-5",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-6",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "topic-3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-7",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 1,
+            "eventId": "b2-8",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b2-1",
+              "b2-2"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблема с звуком",
+            "topicId": "topic-1"
+          },
+          {
+            "eventIds": [
+              "b2-3",
+              "b2-4"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблема с видео",
+            "topicId": "topic-2"
+          },
+          {
+            "eventIds": [
+              "b2-5",
+              "b2-6"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблема с ссылкой",
+            "topicId": "topic-3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Опечатки и разговорные",
+      "cases": [
+        {
+          "id": "b3-1",
+          "text": "когда здовать лабу",
+          "kind": "question",
+          "group": "deadline"
+        },
+        {
+          "id": "b3-2",
+          "text": "до скольки срок сдачи лабы",
+          "kind": "question",
+          "group": "deadline"
+        },
+        {
+          "id": "b3-3",
+          "text": "какой фаил прикреплять",
+          "kind": "question",
+          "group": "file"
+        },
+        {
+          "id": "b3-4",
+          "text": "а какой формат файла нужен",
+          "kind": "question",
+          "group": "file"
+        },
+        {
+          "id": "b3-5",
+          "text": "препод звук пропал",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b3-6",
+          "text": "ниче не слышна",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b3-7",
+          "text": "спс понятно",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b3-8",
+          "text": "щас вернусь",
+          "kind": "other",
+          "group": null
+        }
+      ],
+      "status": 200,
+      "latencyMs": 19198,
+      "data": {
+        "analysisId": "03fe9d1d-e79e-41a7-bff3-94b6dfa6b7d7",
+        "compiledQuestions": [
+          {
+            "eventIds": [
+              "b3-1",
+              "b3-2"
+            ],
+            "questionId": "q1",
+            "text": "Срок сдачи лабораторной работы",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b3-3",
+              "b3-4"
+            ],
+            "questionId": "q2",
+            "text": "Формат файла для прикрепления",
+            "topicId": "t2"
+          }
+        ],
+        "compiledTechnicalIssues": [
+          {
+            "eventIds": [
+              "b3-5",
+              "b3-6"
+            ],
+            "issueId": "i1",
+            "text": "Пропал звук",
+            "topicId": "t3"
+          }
+        ],
+        "messageResults": [
+          {
+            "confidence": 1,
+            "eventId": "b3-1",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-2",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-3",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-4",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-5",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-6",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-7",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 1,
+            "eventId": "b3-8",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b3-1",
+              "b3-2"
+            ],
+            "kind": "question",
+            "label": "Срок сдачи лабораторной работы",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b3-3",
+              "b3-4"
+            ],
+            "kind": "question",
+            "label": "Формат файла для прикрепления",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b3-5",
+              "b3-6"
+            ],
+            "kind": "technical_issue",
+            "label": "Пропал звук",
+            "topicId": "t3"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Различение близких тем",
+      "cases": [
+        {
+          "id": "b4-1",
+          "text": "Почему здесь минус?",
+          "kind": "question",
+          "group": "minus"
+        },
+        {
+          "id": "b4-2",
+          "text": "Откуда взялось число в формуле?",
+          "kind": "question",
+          "group": "number"
+        },
+        {
+          "id": "b4-3",
+          "text": "Когда сдавать отчёт?",
+          "kind": "question",
+          "group": "report"
+        },
+        {
+          "id": "b4-4",
+          "text": "Когда сдавать презентацию?",
+          "kind": "question",
+          "group": "presentation"
+        },
+        {
+          "id": "b4-5",
+          "text": "Почему не слышно преподавателя?",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b4-6",
+          "text": "Почему не видно экран?",
+          "kind": "technical_issue",
+          "group": "screen"
+        },
+        {
+          "id": "b4-7",
+          "text": "Можно пересдать работу?",
+          "kind": "question",
+          "group": "retake"
+        },
+        {
+          "id": "b4-8",
+          "text": "Можно сдать работу позже?",
+          "kind": "question",
+          "group": "late"
+        }
+      ],
+      "status": 200,
+      "latencyMs": 46318,
+      "data": {
+        "analysisId": "43df4a15-d86e-42a7-8417-6fffab1474ee",
+        "compiledQuestions": [
+          {
+            "eventIds": [
+              "b4-3",
+              "b4-4"
+            ],
+            "questionId": "q1",
+            "text": "Когда сдавать задание?",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b4-7",
+              "b4-8"
+            ],
+            "questionId": "q2",
+            "text": "Можно сдать задание позже?",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b4-1",
+              "b4-2"
+            ],
+            "questionId": "q3",
+            "text": "Почему в формуле минус?",
+            "topicId": "t3"
+          }
+        ],
+        "compiledTechnicalIssues": [
+          {
+            "eventIds": [
+              "b4-5",
+              "b4-6"
+            ],
+            "issueId": "i1",
+            "text": "Проблемы с воспроизведением",
+            "topicId": "t4"
+          }
+        ],
+        "messageResults": [
+          {
+            "confidence": 1,
+            "eventId": "b4-1",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-2",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-3",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-4",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-5",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t4"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-6",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t4"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-7",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b4-8",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t2"
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b4-3",
+              "b4-4"
+            ],
+            "kind": "question",
+            "label": "Сроки сдачи задания",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b4-7",
+              "b4-8"
+            ],
+            "kind": "question",
+            "label": "Возможность пересдачи",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b4-1",
+              "b4-2"
+            ],
+            "kind": "question",
+            "label": "Объяснение формулы",
+            "topicId": "t3"
+          },
+          {
+            "eventIds": [
+              "b4-5",
+              "b4-6"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблемы с воспроизведением",
+            "topicId": "t4"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Неоднозначные реплики",
+      "cases": [
+        {
+          "id": "b5-1",
+          "text": "Что?",
+          "kind": "uncertain",
+          "group": null
+        },
+        {
+          "id": "b5-2",
+          "text": "А это?",
+          "kind": "uncertain",
+          "group": null
+        },
+        {
+          "id": "b5-3",
+          "text": "Не понял",
+          "kind": "uncertain",
+          "group": null
+        },
+        {
+          "id": "b5-4",
+          "text": "Да",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b5-5",
+          "text": "Нет",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b5-6",
+          "text": "Ок",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b5-7",
+          "text": "Вы можете повторить определение?",
+          "kind": "question",
+          "group": "repeat"
+        },
+        {
+          "id": "b5-8",
+          "text": "Можете ещё раз объяснить термин?",
+          "kind": "question",
+          "group": "repeat"
+        }
+      ],
+      "status": 200,
+      "latencyMs": 21386,
+      "data": {
+        "analysisId": "f1361847-3f3b-44d7-acf3-7ce1685fdcbd",
+        "compiledQuestions": [
+          {
+            "eventIds": [
+              "b5-7",
+              "b5-8"
+            ],
+            "questionId": "q1",
+            "text": "Объясните термин",
+            "topicId": "t1"
+          }
+        ],
+        "compiledTechnicalIssues": [],
+        "messageResults": [
+          {
+            "confidence": 0.9,
+            "eventId": "b5-1",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-2",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-3",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-4",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-5",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-6",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-7",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 0.9,
+            "eventId": "b5-8",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b5-7",
+              "b5-8"
+            ],
+            "kind": "question",
+            "label": "Объяснение термина",
+            "topicId": "t1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Границы категорий",
+      "cases": [
+        {
+          "id": "b6-1",
+          "text": "Не слышно, когда дедлайн?",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b6-2",
+          "text": "Скажите, почему звук пропадает?",
+          "kind": "technical_issue",
+          "group": "audio"
+        },
+        {
+          "id": "b6-3",
+          "text": "Где найти запись лекции?",
+          "kind": "question",
+          "group": "recording"
+        },
+        {
+          "id": "b6-4",
+          "text": "Где взять материалы к занятию?",
+          "kind": "question",
+          "group": "materials"
+        },
+        {
+          "id": "b6-5",
+          "text": "Звук теперь работает",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b6-6",
+          "text": "Ссылку получил, спасибо",
+          "kind": "other",
+          "group": null
+        },
+        {
+          "id": "b6-7",
+          "text": "Экран не показывается",
+          "kind": "technical_issue",
+          "group": "screen"
+        },
+        {
+          "id": "b6-8",
+          "text": "Не видно демонстрацию экрана",
+          "kind": "technical_issue",
+          "group": "screen"
+        }
+      ],
+      "status": 200,
+      "latencyMs": 39808,
+      "data": {
+        "analysisId": "88da96b9-72c5-4abc-a9a6-df185985a189",
+        "compiledQuestions": [
+          {
+            "eventIds": [
+              "b6-3",
+              "b6-4"
+            ],
+            "questionId": "q1",
+            "text": "Где найти материалы к занятию?",
+            "topicId": "t1"
+          }
+        ],
+        "compiledTechnicalIssues": [
+          {
+            "eventIds": [
+              "b6-1",
+              "b6-2"
+            ],
+            "issueId": "i1",
+            "text": "Пропадает звук",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b6-7",
+              "b6-8"
+            ],
+            "issueId": "i2",
+            "text": "Не показывается экран",
+            "topicId": "t3"
+          }
+        ],
+        "messageResults": [
+          {
+            "confidence": 1,
+            "eventId": "b6-1",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-2",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t2"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-3",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-4",
+            "kind": "question",
+            "revision": 1,
+            "topicId": "t1"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-5",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-6",
+            "kind": "other",
+            "revision": 1,
+            "topicId": null
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-7",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t3"
+          },
+          {
+            "confidence": 1,
+            "eventId": "b6-8",
+            "kind": "technical_issue",
+            "revision": 1,
+            "topicId": "t3"
+          }
+        ],
+        "schemaVersion": "1.0",
+        "topics": [
+          {
+            "eventIds": [
+              "b6-1",
+              "b6-2"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблемы с звуком",
+            "topicId": "t2"
+          },
+          {
+            "eventIds": [
+              "b6-3",
+              "b6-4"
+            ],
+            "kind": "question",
+            "label": "Где найти материалы к занятию?",
+            "topicId": "t1"
+          },
+          {
+            "eventIds": [
+              "b6-7",
+              "b6-8"
+            ],
+            "kind": "technical_issue",
+            "label": "Проблемы с демонстрацией экрана",
+            "topicId": "t3"
+          }
+        ]
+      }
+    }
+  ]
+}
