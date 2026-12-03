@@ -80,6 +80,12 @@ npm run preview:build
 
 Решения по экранам, ограничения и сценарии проверки описаны в [заметках по дизайну](documentation/DESIGN.md).
 
+## Артефакты проекта
+
+- [Видео первой контрольной точки, 17.11.2026](artifacts/checkpoints/checkpoint-01-2026-11-17.mp4) — исходная запись, хранится через Git LFS.
+- [RACI-матрица](artifacts/project-management/RACI-online-teaching-assistant.xlsx) — актуальная копия из папки команды.
+- [Каталог артефактов и получение видео](artifacts/README.md).
+
 ## Как устроен проект
 
 | Часть | Назначение |
