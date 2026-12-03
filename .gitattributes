@@ -1,0 +1,1 @@
+artifacts/checkpoints/checkpoint-01-2026-11-17.mp4 filter=lfs diff=lfs merge=lfs -text
