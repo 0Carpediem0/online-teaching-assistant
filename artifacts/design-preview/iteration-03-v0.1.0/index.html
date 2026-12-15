@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Ассистент преподавателя | Дизайн итерации 03 | Демо v0.1.0</title>
+    <title>Ассистент преподавателя | Демо __PREVIEW_VERSION__</title>
     <style>
       * {
         box-sizing: border-box;
@@ -134,6 +134,8 @@
         border: 0;
         display: block;
       }
+      #report-board { margin-top: 24px; scroll-margin-top: 16px; }
+      #report-preview { height: min(840px, 85vh); min-height: 490px; }
       .stage {
         background: #dce4d8;
         border: 1px solid #cbd4c9;
@@ -258,12 +260,12 @@
     <main class="review">
       <div class="top">
         <h1>Панель преподавателя и сообщения рядом с презентацией</h1>
-        <span class="iteration">Итерация 03 · Демо v0.1.0</span>
+        <span class="iteration">Демо __PREVIEW_VERSION__</span>
       </div>
       <nav class="toolbar" aria-label="Состояния макета">
         <span>Посмотреть сценарий</span><button data-scene="ready" aria-pressed="false">До пары</button
         ><button data-scene="active" aria-pressed="true">Во время пары</button
-        ><button data-scene="ended" aria-pressed="false">После пары</button
+        ><button data-scene="ended" aria-pressed="false">Итоговый отчёт</button
         ><button data-scene="unavailable" aria-pressed="false">Чат недоступен</button
         ><button data-scene="disconnected" aria-pressed="false">Нет подключения</button
         ><button data-scene="error" aria-pressed="false">Ошибка окна</button
@@ -315,9 +317,13 @@
           </p>
         </div>
       </div>
+      <section id="report-board" aria-label="Пример итогового отчёта" hidden>
+        <p class="board-label"><span class="number">03</span><b>Отчёт после занятия</b><span>Демонстрационные данные</span></p>
+        <div class="frame"><iframe id="report-preview" title="Пример итогового отчёта"></iframe></div>
+      </section>
       <div class="bottom">
         <span>Локальный интерактивный макет · тот же интерфейс, что в расширении</span
-        ><span>Сводки в макете демонстрационные · итоговый отчёт пока не подключён</span>
+        ><span>Сводки и итоговый отчёт используют демонстрационные данные</span>
       </div>
     </main>
     <!-- DEMO_SCRIPT -->

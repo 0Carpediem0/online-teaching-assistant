@@ -1,3 +1,4 @@
+import { applyTheme } from './theme';
 import panelTemplate from './templates/panel.html';
 import type { ChatState, ObservedMessage } from './adapter';
 import { styles } from './styles';
@@ -7,6 +8,8 @@ import type { AnalysisSummary, ReportInterval } from './analysis';
 import type { DeviceCheck } from './device-types';
 
 export type ViewState = {
+  bbb?: boolean;
+  participants?: string | null;
   deviceCheck?: DeviceCheck;
   active: boolean;
   ended: boolean;
@@ -111,6 +114,10 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
 
   return {
     render(state: ViewState) {
+      applyTheme(doc, state.bbb);
+      get('platform').textContent = state.bbb
+        ? 'BigBlueButton' + (state.participants ? ' · ' + state.participants + ' уч.' : '')
+        : 'Яндекс Телемост';
       get('device-check').hidden = false;
       const check = state.deviceCheck;
       const checking = check?.phase === 'running';
@@ -167,7 +174,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       setText(
         'device-detail',
         check?.details ||
-          'Проверьте устройства в Телемосте и повторите проверку. Приём у студентов не проверяется.'
+          'Проверьте устройства во встрече и повторите проверку. Приём у студентов не проверяется.'
       );
       get('launcher').hidden = detached || state.shown;
       get('panel').hidden = !state.shown;
@@ -193,8 +200,8 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
         'hint',
         state.active
           ? state.chat === 'available'
-            ? 'Следите за сообщениями, пока ведёте пару. Оставьте чат Телемоста открытым.'
-            : 'Откройте чат Телемоста вручную, чтобы получать сообщения.'
+            ? 'Следите за сообщениями, пока ведёте пару. Оставьте общий чат открытым.'
+            : 'Откройте общий чат вручную, чтобы получать сообщения.'
           : state.ended
             ? 'Сообщения доступны до обновления вкладки. Новое занятие очистит этот список.'
             : 'Начните занятие, чтобы собрать сообщения чата в одном месте.'
@@ -229,7 +236,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
                 key: 'chat-unavailable',
                 tone: 'info',
                 title: 'Чат пока недоступен',
-                message: 'Откройте чат Телемоста вручную, чтобы продолжить получать сообщения.'
+                message: 'Откройте общий чат вручную, чтобы продолжить получать сообщения.'
               }
             : undefined
       );
@@ -248,7 +255,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       );
       setText('count', `Новых за занятие: ${state.messages.filter((m) => m.origin === 'observed').length}`);
       get<HTMLButtonElement>('analyze').disabled =
-        !state.active || !state.analysisPending || Boolean(state.analysisBusy);
+        (!state.active && !state.ended) || !state.analysisPending || Boolean(state.analysisBusy);
       setText(
         'analyze',
         state.analysisBusy ? 'Анализируем…' : `Анализировать сейчас (${state.analysisPending ?? 0})`
@@ -259,7 +266,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
           (state.analysisBusy
             ? 'Идёт анализ сообщений'
             : state.analysisDueAt
-              ? 'Автоматический анализ через 5 минут после первого сообщения'
+              ? `Следующий анализ через ${Math.max(0, Math.ceil((state.analysisDueAt - Date.now()) / 1000))} с`
               : state.compiledQuestions?.length
                 ? `Обобщённых вопросов: ${state.compiledQuestions.length}`
                 : state.compiledTechnicalIssues?.length
@@ -321,7 +328,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
         issues.replaceChildren(
           ...(state.compiledTechnicalIssues ?? []).map((issue) => {
             const item = doc.createElement('li');
-            item.textContent = `${issue.text} · ${issue.eventIds.length}`;
+            item.textContent = `${issue.text} · Реплик: ${issue.eventIds.length}`;
             return item;
           })
         );

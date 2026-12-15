@@ -41,6 +41,7 @@ const frame = document.querySelector<HTMLIFrameElement>('#pip-preview')!;
 const pipDoc = frame.contentDocument!;
 pipDoc.documentElement.lang = 'ru';
 const pipView = createChatView(pipDoc);
+const reportBoard = document.querySelector<HTMLElement>('#report-board')!;
 const view = createView(
   root,
   {
@@ -79,6 +80,7 @@ const view = createView(
       state.active = false;
       state.ended = true;
       render();
+      reportBoard.scrollIntoView({ block: 'start' });
     },
     history(value) {
       state.history = value;
@@ -136,6 +138,7 @@ function render() {
         }
       : undefined
   );
+  reportBoard.hidden = disconnected || !state.ended;
   frame.hidden = disconnected || !state.pip;
   document.querySelector<HTMLElement>('#pip-off')!.hidden = !disconnected && state.pip;
   document.querySelector<HTMLElement>('#pip-off')!.textContent = disconnected
@@ -177,6 +180,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-scene]').forEach(
       render();
       if (scene === 'diagnostics') root.querySelector<HTMLButtonElement>('#open-diagnostics')!.click();
       if (scene === 'results') root.querySelector<HTMLButtonElement>('#analyze')!.click();
+      if (scene === 'ended') reportBoard.scrollIntoView({ block: 'start' });
       button.setAttribute('aria-pressed', 'true');
     })
 );

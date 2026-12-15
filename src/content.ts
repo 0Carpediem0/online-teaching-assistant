@@ -1,8 +1,12 @@
 import { checkDevices, readDevices } from './devices';
+import { buildLessonReport } from './lesson-report';
 import type { DeviceCheck } from './device-types';
+import { BBBAdapter, isBBB, participantCount } from './bbb';
 import { TelemostAdapter, type ObservedMessage, type ChatState } from './adapter';
-import { createChatView } from './pip-view';
+import { createChatView, type PipMode } from './pip-view';
 import { AnalysisSession, type AnalysisResponse } from './analysis';
+
+const ANALYSIS_BATCH_WAIT_MS = 12_000;
 
 function describeAnalysisError(code: string): string {
   switch (code) {
@@ -26,7 +30,8 @@ function describeAnalysisError(code: string): string {
 }
 
 const context = window as Window & { teacherAssistantStarted?: boolean };
-if (!context.teacherAssistantStarted) {
+const bbb = isBBB();
+if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://telemost.yandex.ru')) {
   context.teacherAssistantStarted = true;
   let active = false,
     shown = false,
@@ -39,6 +44,8 @@ if (!context.teacherAssistantStarted) {
     messages: ObservedMessage[] = [],
     stop: (() => void) | undefined;
   let analysisSession: AnalysisSession | undefined;
+  let endedAt: number | undefined;
+  let analysisDeadline: number | undefined;
   let analysisBusy = false,
     analysisError = '';
   let analysisTimer: number | undefined, analysisDueAt: number | undefined;
@@ -58,6 +65,7 @@ if (!context.teacherAssistantStarted) {
     if (deviceCheck.phase === 'done') deviceCheck.stale = true;
   });
   window.addEventListener('pagehide', () => clearInterval(deviceTimer), { once: true });
+  let pipMode: PipMode = 'chat';
   let pip: Window | undefined, pipView: ReturnType<typeof createChatView> | undefined;
   const api = (
     window as Window & {
@@ -65,22 +73,37 @@ if (!context.teacherAssistantStarted) {
     }
   ).documentPictureInPicture;
   let openingCancelled = false;
+  function persistLesson() {
+    if (!chrome.storage) return;
+    void chrome.runtime.sendMessage({
+      type: 'lesson-save', request: active ? analysisSession?.serialize() : null
+    }).then(ok => {
+      if (!ok) console.warn('Не удалось сохранить состояние пары');
+    }).catch(() => console.warn('Хранилище пары недоступно'));
+  }
   const actions = {
     toggle: () => {
       shown = !shown;
       render();
     },
-    start: () => {
+    start: (restored?: AnalysisSession) => {
       if (active) return;
       clearAnalysisTimer();
-      messages = [];
-      analysisSession = new AnalysisSession();
+      messages = restored?.getEvents().map(event => ({
+        eventId: event.eventId, observedAt: event.observedAt, text: event.text,
+        platformTime: event.platformTime.raw, own: false, origin: 'observed', authorEvidence: 'unknown'
+      })) ?? [];
+      analysisSession = restored ?? new AnalysisSession();
       analysisBusy = false;
+      analysisDeadline = undefined;
       analysisError = '';
       error = '';
       active = true;
+      persistLesson();
+      if (analysisSession.hasPendingMessages()) scheduleAnalysis();
       ended = false;
-      stop = new TelemostAdapter().observeChat(
+      endedAt = undefined;
+      stop = (bbb ? new BBBAdapter() : new TelemostAdapter()).observeChat(
         (chatState) => {
           chat = chatState;
           render();
@@ -88,6 +111,7 @@ if (!context.teacherAssistantStarted) {
         (message) => {
           messages.push(message);
           if (analysisSession?.add(message)) {
+            persistLesson();
             scheduleAnalysis();
           }
           render();
@@ -96,11 +120,14 @@ if (!context.teacherAssistantStarted) {
       render();
     },
     stop: () => {
+      if (!active) return;
       clearAnalysisTimer();
       stop?.();
       stop = undefined;
       active = false;
       ended = true;
+      persistLesson();
+      endedAt = Date.now();
       render();
       if (!analysisBusy) runAnalysis();
     },
@@ -129,7 +156,7 @@ if (!context.teacherAssistantStarted) {
         }
         pip = opened;
         pip.document.title = 'Чат занятия';
-        pipView = createChatView(pip.document);
+        pipView = createChatView(pip.document, pipMode, mode => { pipMode = mode; });
         pip.addEventListener(
           'pagehide',
           () => {
@@ -140,7 +167,7 @@ if (!context.teacherAssistantStarted) {
           { once: true }
         );
       } catch {
-        error = 'Не удалось открыть окно. Вернитесь в Телемост и попробуйте ещё раз.';
+        error = 'Не удалось открыть окно. Вернитесь во встречу и попробуйте ещё раз.';
       } finally {
         busy = false;
         render();
@@ -153,13 +180,30 @@ if (!context.teacherAssistantStarted) {
     analysisDueAt = undefined;
   }
   function scheduleAnalysis() {
-    if (!active || analysisTimer !== undefined) return;
-    analysisDueAt = Date.now() + 300_000;
-    analysisTimer = window.setTimeout(() => {
-      analysisTimer = undefined;
-      analysisDueAt = undefined;
-      void runAnalysis();
-    }, 300_000);
+    if (!active || analysisError) return;
+    analysisDueAt ??= Date.now() + ANALYSIS_BATCH_WAIT_MS;
+    if (analysisBusy || analysisTimer !== undefined) return;
+
+    const timer = window.setTimeout(() => {
+      if (analysisTimer !== timer) return;
+      clearAnalysisTimer();
+      runAnalysis();
+    }, Math.max(0, analysisDueAt - Date.now()));
+    analysisTimer = timer;
+  }
+  async function saveReport() {
+    if (endedAt === undefined || !analysisSession) return false;
+    const report = buildLessonReport(analysisSession, endedAt, analysisDeadline, analysisError);
+    if (bbb) report.bbb = true;
+    try {
+      const saved = (await chrome.runtime.sendMessage({ type: 'teacher-save-report', report }))?.ok === true;
+      if (saved && !report.processingUntil && (report.questions.length || report.technicalIssues.length)) {
+        void chrome.runtime.sendMessage({ type: 'teacher-generate-summary', reportId: report.id }).catch(() => undefined);
+      }
+      return saved;
+    } catch {
+      return false;
+    }
   }
   function runAnalysis(reply?: (value: unknown) => void) {
     if ((!active && !ended) || analysisBusy || !analysisSession) {
@@ -173,14 +217,18 @@ if (!context.teacherAssistantStarted) {
       return;
     }
     clearAnalysisTimer();
+    if (active && session.hasPendingMessages()) analysisDueAt = Date.now();
     analysisBusy = true;
+    analysisDeadline = Date.now() + 130_000;
     analysisError = '';
     render();
+    if (ended && reply) void saveReport();
     void chrome.runtime
       .sendMessage({ type: 'teacher-run-analysis', request })
       .then((response: { ok: boolean; result?: AnalysisResponse; error?: string }) => {
         if (!response.ok || !response.result) throw new Error(response.error);
         session.accept(request, response.result);
+        if (active && analysisSession === session) persistLesson();
       })
       .catch((failure: Error) => {
         session.retry(request);
@@ -191,19 +239,23 @@ if (!context.teacherAssistantStarted) {
       .finally(() => {
         if (analysisSession === session) {
           analysisBusy = false;
-          if (
-            !analysisError &&
-            analysisTimer === undefined &&
-            session.getEvents().some((event) => event.processingStatus === 'pending')
-          )
-            { if (ended) runAnalysis(); else scheduleAnalysis(); }
+          analysisDeadline = undefined;
+          if (analysisError) {
+            clearAnalysisTimer();
+          } else if (session.hasPendingMessages()) {
+            if (ended) runAnalysis();
+            else scheduleAnalysis();
+          }
           render();
+          if (ended) void saveReport();
         }
         reply?.(snapshot());
       });
   }
   function snapshot() {
     return {
+      bbb,
+      participants: bbb ? participantCount() : undefined,
       deviceCheck,
       active,
       ended,
@@ -229,6 +281,13 @@ if (!context.teacherAssistantStarted) {
   }
   function render() {
     pipView?.render(snapshot());
+  }
+  if (chrome.storage && performance.getEntriesByType('navigation').some(entry =>
+    (entry as PerformanceNavigationTiming).type === 'reload'
+  )) {
+    void chrome.runtime.sendMessage({ type: 'lesson-load' }).then(saved => {
+      if (saved && !analysisSession) actions.start(new AnalysisSession(saved));
+    });
   }
   chrome.runtime.onMessage.addListener((m, _sender, reply) => {
     if (m.type === 'teacher-analysis-snapshot') {
@@ -272,7 +331,15 @@ if (!context.teacherAssistantStarted) {
       void opening.then(() => reply(snapshot()));
       return true;
     }
-    if (m.command === 'stop') actions.stop();
+    if (m.command === 'stop') {
+      if (!active) {
+        reply(snapshot());
+        return;
+      }
+      actions.stop();
+      void saveReport().then(reportSaved => reply({ ...snapshot(), reportSaved }));
+      return true;
+    }
     if (m.command === 'history') actions.history(m.value === true);
     if (m.command === 'chat') {
       if (pip) {

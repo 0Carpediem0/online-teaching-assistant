@@ -5,11 +5,35 @@ import { once } from 'node:events';
 
 const token = 'test-token-0123456789-0123456789-abcdef';
 let calls = 0;
+let summaryCalls = 0;
+const narrative = { summary: 'Вопросы касались материалов.', nextSteps: ['Показать, где лежат материалы.'] };
 const mock = createServer(async (req, res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const { messages } = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   const request = JSON.parse(messages[1].content);
+  if ('questions' in request) {
+    summaryCalls++;
+    res.setHeader('content-type', 'application/json');
+    const result = summaryCalls === 1 ? narrative : { summary: '', nextSteps: [] };
+    res.end(JSON.stringify({ message: { content: JSON.stringify(result) } }));
+    return;
+  }
+  if (request.analysisId === 'follow-up') {
+    assert.equal(request.existingGroups[0].examples[0], 'Почему снижение на четверть?');
+    assert.match(messages[0].content, /existing_group_id/);
+    const result = {
+      schemaVersion: '1.0', analysisId: request.analysisId,
+      messageResults: [{ eventId: 'event-1', revision: 1, kind: 'question', topicId: null, confidence: 1 }],
+      compiledQuestions: [{
+        questionId: 'q1', topicId: null, eventIds: ['event-1'], text: 'Как считать снижение?',
+        existing_group_id: request.existingGroups[0].id, new_group: null
+      }],
+      compiledTechnicalIssues: [], topics: []
+    };
+    res.end(JSON.stringify({ message: { content: JSON.stringify(result) } }));
+    return;
+  }
   calls++;
   res.setHeader('content-type', 'application/json');
   res.end(JSON.stringify({ message: { content: JSON.stringify({
@@ -70,7 +94,29 @@ try {
   assert.equal(response.status, 200);
   assert.equal((await response.json()).analysisId, request.analysisId);
   assert.equal(calls, 2, 'Некорректный ответ модели должен вызвать повторный запрос');
-  console.log('Backend smoke check passed: health, auth, input limits, analysis');
+  const followUp = {
+    ...request, analysisId: 'follow-up',
+    messages: [{ ...request.messages[0], text: 'Я про брак выше, пункт или четверть?' }],
+    existingGroups: [{ id: 'group-1', text: 'Снижение брака', examples: ['Почему снижение на четверть?'] }]
+  };
+  const linked = await post(JSON.stringify(followUp));
+  assert.equal((await linked.json()).compiledQuestions[0].existing_group_id, 'group-1');
+  followUp.existingGroups[0].text = 'я'.repeat(161);
+  assert.equal((await post(JSON.stringify(followUp))).status, 400);
+  const summarize = (body, authorization = `Bearer ${token}`) => fetch(`${base}/v1/report-summary`, {
+    method: 'POST', headers: { authorization, 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const grouped = { collected: 4, analyzed: 3, questions: [{ text: 'Где материалы?', count: 2 }], technicalIssues: [] };
+  assert.equal((await summarize(grouped, 'Bearer wrong')).status, 401);
+  assert.equal((await summarize({ ...grouped, analyzed: 0 })).status, 400);
+  const generated = await summarize(grouped);
+  assert.equal(generated.status, 200);
+  assert.deepEqual(await generated.json(), narrative);
+  const invalidSummary = await summarize(grouped);
+  assert.equal(invalidSummary.status, 502);
+  assert.equal((await invalidSummary.json()).error, 'invalid_model_response');
+  assert.equal(summaryCalls, 2);
+  console.log('Backend smoke check passed: health, auth, input limits, analysis and report generation');
 } finally {
   child.kill('SIGTERM');
   await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);

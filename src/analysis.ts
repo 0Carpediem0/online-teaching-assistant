@@ -13,7 +13,11 @@ export interface ChatEvent {
   observedAt: string;
   processingStatus: ProcessingStatus;
 }
+export const GROUP_LIMIT = 12;
+export const TEXT_LIMIT = 160;
+type ContextGroup = { id: string; text: string; examples: string[] };
 export interface AnalysisRequest {
+  existingGroups?: ContextGroup[];
   schemaVersion: '1.0';
   analysisId: string;
   session: { sessionId: string; startedAt: string; timeZone: string };
@@ -30,7 +34,7 @@ export interface AnalysisResponse {
     topicId: string | null;
     confidence: number;
   }[];
-  compiledQuestions: { questionId: string; text: string; eventIds: string[]; topicId: string | null }[];
+  compiledQuestions: { existing_group_id?: string | null; new_group?: string | null; questionId: string; text: string; eventIds: string[]; topicId: string | null }[];
   compiledTechnicalIssues: { issueId: string; text: string; eventIds: string[]; topicId: string | null }[];
   topics: { topicId: string; label: string; kind: 'question' | 'technical_issue'; eventIds: string[] }[];
 }
@@ -74,17 +78,71 @@ export function normalizeMessage(message: ObservedMessage, sessionId: string): C
   };
 }
 
+export type SessionGroup = {
+  questionId: string;
+  text: string;
+  eventIds: string[];
+  count: number;
+  updatedAt: string;
+  lastTime: string;
+  topic: string;
+};
+
+export interface SessionState {
+  sessionId: string;
+  startedAt: string;
+  events: ChatEvent[];
+  results: AnalysisResponse[];
+  groups: SessionGroup[];
+}
+
 export class AnalysisSession {
-  readonly sessionId = crypto.randomUUID();
-  readonly startedAt = new Date().toISOString();
+  readonly sessionId: string;
+  readonly startedAt: string;
+  private groups = new Map<string, SessionGroup>();
+
+  constructor(saved?: SessionState) {
+    this.sessionId = saved?.sessionId ?? crypto.randomUUID();
+    this.startedAt = saved?.startedAt ?? new Date().toISOString();
+    if (!saved) return;
+    for (const event of saved.events) {
+      if (event.processingStatus === 'in_flight') event.processingStatus = 'pending';
+      this.events.set(event.eventId, event);
+    }
+    for (const result of saved.results) this.results.set(result.analysisId, result);
+    for (const group of saved.groups) this.groups.set(group.questionId, group);
+  }
+
+  serialize(): SessionState {
+    return {
+      sessionId: this.sessionId, startedAt: this.startedAt, events: this.getEvents(),
+      results: this.getResults(), groups: this.getDisplayQuestions()
+    };
+  }
+
+  private context(): ContextGroup[] {
+    return this.getDisplayQuestions().slice(-GROUP_LIMIT).reverse().map(group => ({
+      id: group.questionId,
+      text: group.text.slice(0, TEXT_LIMIT),
+      examples: group.eventIds.slice(-2).map(id => this.events.get(id)!.text.slice(0, TEXT_LIMIT))
+    }));
+  }
+
   readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   private events = new Map<string, ChatEvent>();
   private results = new Map<string, AnalysisResponse>();
 
   add(message: ObservedMessage): ChatEvent | null {
     const event = normalizeMessage(message, this.sessionId);
-    if (event && !this.events.has(event.eventId)) this.events.set(event.eventId, event);
+    if (!event || this.events.has(event.eventId)) return null;
+    this.events.set(event.eventId, event);
     return event;
+  }
+  hasPendingMessages(): boolean {
+    for (const event of this.events.values()) {
+      if (event.processingStatus === 'pending') return true;
+    }
+    return false;
   }
   getEvents(): ChatEvent[] {
     return [...this.events.values()].map((event) => ({ ...event, platformTime: { ...event.platformTime } }));
@@ -92,28 +150,26 @@ export class AnalysisSession {
   getResults(): AnalysisResponse[] {
     return [...this.results.values()];
   }
-  getDisplayQuestions(): AnalysisResponse['compiledQuestions'] {
-    return this.getResults().flatMap((response) => response.compiledQuestions);
+  getDisplayQuestions(): SessionGroup[] {
+    return [...this.groups.values()];
   }
   getDisplayTechnicalIssues(): AnalysisResponse['compiledTechnicalIssues'] {
     return this.getResults().flatMap((response) => response.compiledTechnicalIssues);
   }
   getReport(): ReportInterval[] {
     const intervals = new Map<number | null, Map<string, Map<string, number>>>();
-    for (const response of this.results.values()) {
-      for (const question of response.compiledQuestions) {
-        const topic = response.topics.find(item => item.topicId === question.topicId && item.kind === 'question')?.label.trim() || 'Без указанной темы';
-        for (const id of question.eventIds) {
-          const event = this.events.get(id);
-          if (!event) continue;
-          const minute = event.platformTime.minuteOfDay;
-          const bucket = minute === null ? null : Math.floor(minute / 5) * 5;
-          if (!intervals.has(bucket)) intervals.set(bucket, new Map());
-          const topics = intervals.get(bucket)!;
-          if (!topics.has(topic)) topics.set(topic, new Map());
-          const questions = topics.get(topic)!;
-          questions.set(question.text, (questions.get(question.text) ?? 0) + 1);
-        }
+    for (const question of this.groups.values()) {
+      const topic = question.topic;
+      for (const id of question.eventIds) {
+        const event = this.events.get(id);
+        if (!event) continue;
+        const minute = event.platformTime.minuteOfDay;
+        const bucket = minute === null ? null : Math.floor(minute / 5) * 5;
+        if (!intervals.has(bucket)) intervals.set(bucket, new Map());
+        const topics = intervals.get(bucket)!;
+        if (!topics.has(topic)) topics.set(topic, new Map());
+        const questions = topics.get(topic)!;
+        questions.set(question.text, (questions.get(question.text) ?? 0) + 1);
       }
     }
     const time = (minute: number) => `${String(Math.floor(minute / 60) % 24).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -176,6 +232,7 @@ export class AnalysisSession {
       analysisId: crypto.randomUUID(),
       session: { sessionId: this.sessionId, startedAt: this.startedAt, timeZone: this.timeZone },
       task: { type: 'classify_and_group_messages', timeBucketMinutes: 5 },
+      existingGroups: this.context(),
       messages: pending.map((event) => ({
         eventId: event.eventId,
         revision: event.revision,
@@ -186,6 +243,26 @@ export class AnalysisSession {
   }
   accept(request: AnalysisRequest, response: AnalysisResponse): void {
     validateResponse(request, response);
+    if (request.session.sessionId !== this.sessionId) throw new Error('Чужая сессия');
+    if (this.results.has(request.analysisId)) return;
+    const allowed = new Set(request.existingGroups?.map(group => group.id));
+    for (const question of response.compiledQuestions) {
+      const ref = question.existing_group_id;
+      const previous = ref && allowed.has(ref) ? this.groups.get(ref) : undefined;
+      if (ref != null && !previous) console.warn('Неизвестный existing_group_id, создана новая группа');
+      const questionId = previous?.questionId ?? crypto.randomUUID();
+      const ids = new Set(question.eventIds);
+      const eventIds = [...(previous?.eventIds ?? []), ...request.messages.filter(m => ids.has(m.eventId)).map(m => m.eventId)];
+      const last = this.events.get(eventIds[eventIds.length - 1])!;
+      const topic = response.topics.find(t => t.topicId === question.topicId && t.kind === 'question');
+      this.groups.delete(questionId);
+      this.groups.set(questionId, {
+        questionId, eventIds, count: eventIds.length, updatedAt: last.observedAt,
+        lastTime: last.platformTime.raw || last.observedAt.slice(11, 16) + ' UTC',
+        text: previous?.text ?? (question.new_group?.trim() || question.text.trim()),
+        topic: previous?.topic ?? (topic?.label.trim() || 'Без указанной темы')
+      });
+    }
     for (const message of request.messages) this.events.get(message.eventId)!.processingStatus = 'analyzed';
     this.results.set(request.analysisId, response);
   }
@@ -253,6 +330,9 @@ export function validateResponse(
       !question ||
       typeof question.questionId !== 'string' ||
       !question.questionId ||
+      (question.existing_group_id != null && typeof question.existing_group_id !== 'string') ||
+      (question.new_group != null && (typeof question.new_group !== 'string' || !question.new_group.trim())) ||
+      (question.existing_group_id != null && question.new_group != null) ||
       questions.has(question.questionId) ||
       typeof question.text !== 'string' ||
       !question.text.trim() ||

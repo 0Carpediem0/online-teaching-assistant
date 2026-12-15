@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Ассистент преподавателя",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "version_name": "0.2.0 Beta",
   "action": {"default_title":"Ассистент преподавателя", "default_popup":"popup.html"},
-  "description": "Панель управления занятием в Яндекс Телемосте.",
+  "description": "Панель управления занятием в Яндекс Телемосте и BigBlueButton УрФУ.",
   "background": {"service_worker":"background.js"},
   "permissions": ["storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
@@ -17,7 +18,14 @@
     "all_frames": true,
     "match_origin_as_fallback": true
   }, {
-    "matches": ["https://telemost.yandex.ru/*"],
+    "matches": ["https://*.dit.urfu.ru/html5client/*"],
+    "include_globs": ["https://lmsbbb*.dit.urfu.ru/html5client/*"],
+    "js": ["device-probe.js"],
+    "run_at": "document_start",
+    "world": "MAIN"
+  }, {
+    "matches": ["https://telemost.yandex.ru/*", "https://*.dit.urfu.ru/html5client/*"],
+    "include_globs": ["https://telemost.yandex.ru/*", "https://lmsbbb*.dit.urfu.ru/html5client/*"],
     "js": ["content.js"],
     "run_at": "document_idle"
   }]

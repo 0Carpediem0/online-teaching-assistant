@@ -1,8 +1,10 @@
 import analysisPrompt from './analysis-prompt.txt';
+import reportPrompt from './report-prompt.txt';
+import { summaryFormat, validGeneratedSummary, validSummaryRequest, type SummaryRequest } from '../src/report-summary';
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import type { AnalysisRequest, AnalysisResponse } from '../src/analysis';
-import { validateResponse } from '../src/analysis';
+import { GROUP_LIMIT, TEXT_LIMIT, validateResponse } from '../src/analysis';
 
 const host = process.env.ANALYSIS_HOST ?? '127.0.0.1';
 const port = Number(process.env.ANALYSIS_PORT ?? 8787);
@@ -32,7 +34,8 @@ const format = {
         topicId: { type: ['string', 'null'] }, confidence: { type: 'number', minimum: 0, maximum: 1 }
       } } },
     compiledQuestions: { type: 'array', items: { type: 'object', additionalProperties: false,
-      required: ['questionId', 'text', 'eventIds', 'topicId'], properties: {
+      required: ['questionId', 'text', 'eventIds', 'topicId', 'existing_group_id', 'new_group'], properties: {
+        existing_group_id: { type: ['string', 'null'] }, new_group: { type: ['string', 'null'] },
         questionId: { type: 'string' }, text: { type: 'string' },
         eventIds: { type: 'array', items: { type: 'string' } }, topicId: { type: ['string', 'null'] }
       } } },
@@ -57,6 +60,12 @@ function validRequest(value: unknown): value is AnalysisRequest {
     !!request.session && typeof request.session.sessionId === 'string' &&
     typeof request.session.startedAt === 'string' && typeof request.session.timeZone === 'string' &&
     request.task?.type === 'classify_and_group_messages' && request.task.timeBucketMinutes === 5 &&
+    (request.existingGroups === undefined || (Array.isArray(request.existingGroups) &&
+      request.existingGroups.length <= GROUP_LIMIT && request.existingGroups.every(group =>
+        group && typeof group.id === 'string' && group.id.length > 0 && group.id.length <= 64 &&
+        typeof group.text === 'string' && group.text.length <= TEXT_LIMIT &&
+        Array.isArray(group.examples) && group.examples.length >= 1 && group.examples.length <= 2 &&
+        group.examples.every(example => typeof example === 'string' && example.length <= TEXT_LIMIT)))) &&
     Array.isArray(request.messages) && request.messages.length > 0 && request.messages.length <= 100 &&
     request.messages.every(message => message && typeof message.eventId === 'string' && !!message.eventId &&
       Number.isInteger(message.revision) && message.revision > 0 && typeof message.text === 'string' &&
@@ -64,22 +73,18 @@ function validRequest(value: unknown): value is AnalysisRequest {
     new Set(request.messages.map(message => message.eventId)).size === request.messages.length;
 }
 
-async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
-  const messages = [
-    { role: 'system', content: `${analysisPrompt.trim()} ${JSON.stringify(format)}` },
-    { role: 'user', content: JSON.stringify({ analysisId: request.analysisId, messages: request.messages }) }
-  ];
-  const deadline = Date.now() + 115_000;
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function requestModel(
+  messages: { role: string; content: string }[], outputFormat: object, timeoutMs: number, maxTokens: number
+): Promise<string> {
   let response: Response;
   try {
     response = await fetch(provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : new URL('/api/chat', ollama), {
       method: 'POST', headers: { 'content-type': 'application/json',
         ...(provider === 'deepseek' ? { authorization: `Bearer ${deepseekApiKey}` } : {}) },
-      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify(provider === 'deepseek'
-        ? { model, messages, stream: false, thinking: { type: 'disabled' }, response_format: { type: 'json_object' }, max_tokens: 4096 }
-        : { model, stream: false, think: false, format, options: { temperature: 0, num_ctx: 8192 }, messages })
+        ? { model, messages, stream: false, thinking: { type: 'disabled' }, response_format: { type: 'json_object' }, max_tokens: maxTokens }
+        : { model, stream: false, think: false, format: outputFormat, options: { temperature: 0, num_ctx: 8192, ...(maxTokens < 4096 ? { num_predict: maxTokens } : {}) }, messages })
     });
   } catch (error) {
     process.stderr.write(`Model provider connection failed (${error instanceof Error ? error.name : 'unknown'})\n`);
@@ -94,9 +99,33 @@ async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
     ? payload.choices?.[0]?.message?.content
     : payload.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('Model returned no content');
+  return content;
+}
+
+async function generateSummary(request: SummaryRequest) {
+  const content = await requestModel([
+    { role: 'system', content: reportPrompt.trim() + ' ' + JSON.stringify(summaryFormat) },
+    { role: 'user', content: JSON.stringify(request) }
+  ], summaryFormat, 110_000, 850);
+  const result: unknown = JSON.parse(content);
+  if (!validGeneratedSummary(result)) throw new Error('invalid_model_response');
+  return result;
+}
+
+async function analyze(request: AnalysisRequest): Promise<AnalysisResponse> {
+  const messages = [
+    { role: 'system', content: `${analysisPrompt.trim()} ${JSON.stringify(format)}` },
+    { role: 'user', content: JSON.stringify({ analysisId: request.analysisId, existingGroups: request.existingGroups ?? [], messages: request.messages }) }
+  ];
+  const deadline = Date.now() + 115_000;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const content = await requestModel(messages, format, Math.max(1, deadline - Date.now()), 4096);
   try {
     const result: unknown = JSON.parse(content);
     validateResponse(request, result);
+    for (const question of result.compiledQuestions) {
+      if (question.existing_group_id == null && !question.new_group) throw new Error('Укажите existing_group_id или new_group');
+    }
     return result;
   } catch (error) {
     if (attempt === 1 || Date.now() >= deadline) throw error;
@@ -114,7 +143,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/healthz') {
     res.writeHead(200).end(JSON.stringify({ status: 'ok' })); return;
   }
-  if (req.method !== 'POST' || req.url !== '/v1/analyze') {
+  if (req.method !== 'POST' || (req.url !== '/v1/analyze' && req.url !== '/v1/report-summary')) {
     res.writeHead(404).end(JSON.stringify({ error: 'not_found' })); return;
   }
   if (apiToken) {
@@ -138,6 +167,14 @@ const server = createServer(async (req, res) => {
       request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch {
       res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return;
+    }
+    if (req.url === '/v1/report-summary') {
+      if (!validSummaryRequest(request)) {
+        res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return;
+      }
+      const summary = await generateSummary(request);
+      res.writeHead(200).end(JSON.stringify(summary));
+      return;
     }
     if (!validRequest(request)) { res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return; }
     const result = await analyze(request);

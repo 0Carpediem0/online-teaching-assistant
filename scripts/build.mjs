@@ -56,4 +56,14 @@ await copyFile('popup.css', 'dist/popup.css');
 await build({define:{__ANALYSIS_API_URL__:JSON.stringify(endpoint.url)},entryPoints:['src/options.ts'],bundle:true,outfile:'dist/options.js',format:'iife',target:'chrome120',minify:true});
 await copyFile('options.html', 'dist/options.html');
 await copyFile('options.css', 'dist/options.css');
+await build({
+  entryPoints: ['src/report-page.ts'],
+  bundle: true,
+  outfile: 'dist/report.js',
+  format: 'iife',
+  target: 'chrome120',
+  minify: true
+});
+await copyFile('report.html', 'dist/report.html');
+await copyFile('report.css', 'dist/report.css');
 console.log('Built dist/');
