@@ -72,3 +72,13 @@ await flush();
 assert.deepEqual(states, ['available', 'unavailable', 'available']);
 assert.deepEqual(messages.map(m => m.origin), ['initial', 'observed', 'observed', 'recovered', 'recovered']);
 console.log('BBB checks passed');
+
+chat.lastElementChild.remove();
+const restored = [];
+const resume = new BBBAdapter([messages[4]]).observeChat(() => {}, m => restored.push(m));
+assert.equal(restored.length, 0);
+append(16);
+await flush();
+assert.equal(restored.length, 1);
+assert.equal(restored[0].author, 'Вернулись');
+resume();

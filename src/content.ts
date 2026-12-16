@@ -1,7 +1,7 @@
 import { checkDevices, readDevices } from './devices';
 import { buildLessonReport } from './lesson-report';
 import type { DeviceCheck } from './device-types';
-import { BBBAdapter, isBBB, participantCount } from './bbb';
+import { BBBAdapter, bbbSessionKey, isBBB, participantCount } from './bbb';
 import { TelemostAdapter, type ObservedMessage, type ChatState } from './adapter';
 import { createChatView, type PipMode } from './pip-view';
 import { AnalysisSession, type AnalysisResponse } from './analysis';
@@ -44,7 +44,6 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     messages: ObservedMessage[] = [],
     stop: (() => void) | undefined;
   let analysisSession: AnalysisSession | undefined;
-  let endedAt: number | undefined;
   let analysisDeadline: number | undefined;
   let analysisBusy = false,
     analysisError = '';
@@ -73,11 +72,16 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     }
   ).documentPictureInPicture;
   let openingCancelled = false;
+  const roomKey = bbb ? bbbSessionKey() : Promise.resolve(undefined);
+  const completed = new WeakMap<AnalysisSession, number>();
+
   function persistLesson() {
     if (!chrome.storage) return;
-    void chrome.runtime.sendMessage({
-      type: 'lesson-save', request: active ? analysisSession?.serialize() : null
-    }).then(ok => {
+    const session = active ? analysisSession : undefined;
+    void roomKey.then(room => chrome.runtime.sendMessage({
+      type: 'lesson-save',
+      request: session && (!bbb || room) ? { room, state: session.serialize() } : null
+    })).then(ok => {
       if (!ok) console.warn('Не удалось сохранить состояние пары');
     }).catch(() => console.warn('Хранилище пары недоступно'));
   }
@@ -91,7 +95,9 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       clearAnalysisTimer();
       messages = restored?.getEvents().map(event => ({
         eventId: event.eventId, observedAt: event.observedAt, text: event.text,
-        platformTime: event.platformTime.raw, own: false, origin: 'observed', authorEvidence: 'unknown'
+        platformTime: event.platformTime.raw, own: event.own ?? false, origin: 'observed',
+        sourceId: event.sourceId, sequence: event.sequence, author: event.author,
+        authorEvidence: event.authorEvidence ?? 'unknown'
       })) ?? [];
       analysisSession = restored ?? new AnalysisSession();
       analysisBusy = false;
@@ -102,8 +108,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       persistLesson();
       if (analysisSession.hasPendingMessages()) scheduleAnalysis();
       ended = false;
-      endedAt = undefined;
-      stop = (bbb ? new BBBAdapter() : new TelemostAdapter()).observeChat(
+      stop = (bbb ? new BBBAdapter(messages.slice()) : new TelemostAdapter()).observeChat(
         (chatState) => {
           chat = chatState;
           render();
@@ -121,13 +126,13 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     },
     stop: () => {
       if (!active) return;
-      clearAnalysisTimer();
       stop?.();
+      clearAnalysisTimer();
       stop = undefined;
       active = false;
       ended = true;
       persistLesson();
-      endedAt = Date.now();
+      if (analysisSession) completed.set(analysisSession, Date.now());
       render();
       if (!analysisBusy) runAnalysis();
     },
@@ -191,9 +196,14 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     }, Math.max(0, analysisDueAt - Date.now()));
     analysisTimer = timer;
   }
-  async function saveReport() {
-    if (endedAt === undefined || !analysisSession) return false;
-    const report = buildLessonReport(analysisSession, endedAt, analysisDeadline, analysisError);
+  function saveReport() {
+    return analysisSession ? storeReport(analysisSession, analysisDeadline, analysisError) : Promise.resolve(false);
+  }
+
+  async function storeReport(session: AnalysisSession, deadline: number | undefined, failure: string) {
+    const finished = completed.get(session);
+    if (finished === undefined) return false;
+    const report = buildLessonReport(session, finished, deadline, failure);
     if (bbb) report.bbb = true;
     try {
       const saved = (await chrome.runtime.sendMessage({ type: 'teacher-save-report', report }))?.ok === true;
@@ -223,34 +233,47 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     analysisError = '';
     render();
     if (ended && reply) void saveReport();
-    void chrome.runtime
-      .sendMessage({ type: 'teacher-run-analysis', request })
-      .then((response: { ok: boolean; result?: AnalysisResponse; error?: string }) => {
-        if (!response.ok || !response.result) throw new Error(response.error);
-        session.accept(request, response.result);
-        if (active && analysisSession === session) persistLesson();
-      })
-      .catch((failure: Error) => {
-        session.retry(request);
-        if (analysisSession === session) {
-          analysisError = describeAnalysisError(failure.message);
-        }
-      })
-      .finally(() => {
-        if (analysisSession === session) {
-          analysisBusy = false;
-          analysisDeadline = undefined;
-          if (analysisError) {
-            clearAnalysisTimer();
-          } else if (session.hasPendingMessages()) {
-            if (ended) runAnalysis();
-            else scheduleAnalysis();
-          }
-          render();
-          if (ended) void saveReport();
-        }
-        reply?.(snapshot());
-      });
+    void processBatch(session, request, reply);
+  }
+
+  async function processBatch(
+    session: AnalysisSession,
+    request: NonNullable<ReturnType<AnalysisSession['prepareBatch']>>,
+    reply?: (value: unknown) => void
+  ) {
+    let failure = '';
+    try {
+      const response: { ok: boolean; result?: AnalysisResponse; error?: string } =
+        await chrome.runtime.sendMessage({ type: 'teacher-run-analysis', request });
+      if (!response.ok || !response.result) throw new Error(response.error);
+      session.accept(request, response.result);
+    } catch (error) {
+      session.retry(request);
+      failure = describeAnalysisError(error instanceof Error ? error.message : '');
+    }
+
+    if (analysisSession !== session) {
+      const next = !failure && session.prepareBatch();
+      if (next) {
+        await storeReport(session, Date.now() + 130_000, '');
+        await processBatch(session, next);
+      } else {
+        await storeReport(session, undefined, failure);
+      }
+    } else {
+      analysisBusy = false;
+      analysisDeadline = undefined;
+      analysisError = failure;
+      if (active) persistLesson();
+      if (failure) clearAnalysisTimer();
+      else if (session.hasPendingMessages()) {
+        if (ended) runAnalysis();
+        else scheduleAnalysis();
+      }
+      render();
+      if (ended) void saveReport();
+    }
+    reply?.(snapshot());
   }
   function snapshot() {
     return {
@@ -285,8 +308,10 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
   if (chrome.storage && performance.getEntriesByType('navigation').some(entry =>
     (entry as PerformanceNavigationTiming).type === 'reload'
   )) {
-    void chrome.runtime.sendMessage({ type: 'lesson-load' }).then(saved => {
-      if (saved && !analysisSession) actions.start(new AnalysisSession(saved));
+    void roomKey.then(async room => {
+      if (bbb && !room) return;
+      const saved = await chrome.runtime.sendMessage({ type: 'lesson-load' });
+      if (saved?.state && saved.room === room && !analysisSession) actions.start(new AnalysisSession(saved.state));
     });
   }
   chrome.runtime.onMessage.addListener((m, _sender, reply) => {
@@ -365,8 +390,8 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     reply(snapshot());
   });
   window.addEventListener('pagehide', () => {
-    clearAnalysisTimer();
     stop?.();
+    clearAnalysisTimer();
     pip?.close();
   });
   render();

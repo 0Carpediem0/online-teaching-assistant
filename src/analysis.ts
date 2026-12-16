@@ -12,6 +12,11 @@ export interface ChatEvent {
   platformTime: { raw: string; minuteOfDay: number | null };
   observedAt: string;
   processingStatus: ProcessingStatus;
+  sourceId?: string;
+  sequence?: number;
+  author?: string;
+  authorEvidence?: ObservedMessage['authorEvidence'];
+  own?: boolean;
 }
 export const GROUP_LIMIT = 12;
 export const TEXT_LIMIT = 160;
@@ -74,6 +79,11 @@ export function normalizeMessage(message: ObservedMessage, sessionId: string): C
     text: message.text.trim(),
     platformTime: { raw, minuteOfDay: parsePlatformTime(raw) },
     observedAt: message.observedAt,
+    sourceId: message.sourceId,
+    sequence: message.sequence,
+    author: message.author,
+    authorEvidence: message.authorEvidence,
+    own: message.own,
     processingStatus: 'pending'
   };
 }

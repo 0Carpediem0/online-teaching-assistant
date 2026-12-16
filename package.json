@@ -13,7 +13,9 @@
     "server:start": "node dist-server/index.js",
     "server:start:local-qwen": "node --env-file-if-exists=.env scripts/start-local-qwen.mjs",
     "check:backend": "npm run server:build && node scripts/check-backend.mjs",
-    "check:bbb": "node scripts/check-bbb.mjs", "check:offline": "node scripts/check-offline.mjs",
+    "check:bbb": "node scripts/check-bbb.mjs",
+    "check:recovery": "node scripts/check-recovery.mjs",
+    "check:offline": "node scripts/check-offline.mjs",
     "check:local-flow": "node scripts/check-local-flow.mjs",
     "quality:pilot": "node scripts/measure-analysis-quality.mjs"
   },

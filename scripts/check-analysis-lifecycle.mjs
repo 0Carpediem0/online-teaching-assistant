@@ -63,6 +63,7 @@ let nextId = 0,
   closeChat;
 let lastDelay;
 let providerResponse;
+const reports = [];
 globalThis.window = {
   setInterval: () => ++nextId,
   clearInterval() {},
@@ -101,6 +102,7 @@ globalThis.chrome = {
       }
     },
     sendMessage: async (message) => {
+      if (message.type === 'teacher-save-report') reports.push(message.report);
       if (message.type !== 'teacher-run-analysis') return { ok: true };
       analysisRequests++;
       return providerResponse ? providerResponse(message.request) : { ok: false, error: 'service_unavailable' };
@@ -195,3 +197,29 @@ try {
 } finally {
   Date.now = originalNow;
 }
+
+let finishPrevious;
+providerResponse = () => new Promise(resolve => { finishPrevious = resolve; });
+observeMessage({ eventId: 'late', text: 'Как сдавать?', origin: 'observed' });
+await request('stop');
+const previous = reports.at(-1);
+assert.ok(previous.processingUntil);
+await request('start');
+finishPrevious({ ok: true, result: { compiledTechnicalIssues: [] } });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(reports.at(-1).analyzed, previous.collected);
+assert.equal(reports.at(-1).processingUntil, undefined);
+assert.equal((await request('state')).messages.length, 0);
+
+let failLate;
+providerResponse = () => new Promise(resolve => { failLate = resolve; });
+observeMessage({ eventId: 'failed', text: 'Почему?', origin: 'observed' });
+await request('stop');
+await request('start');
+failLate({ ok: false, error: 'service_unavailable' });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(reports.at(-1).analyzed, 0);
+assert.ok(reports.at(-1).error);
+assert.equal(reports.at(-1).processingUntil, undefined);
+assert.equal((await request('state')).analysisError, '');
+console.log('Проверено завершение предыдущей пары при успехе и отказе сервера');

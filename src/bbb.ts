@@ -5,6 +5,19 @@ export function isBBB() {
     location.pathname.startsWith('/html5client/');
 }
 
+export async function bbbSessionKey(): Promise<string | undefined> {
+  try {
+    const token = new URLSearchParams(location.search).get('sessionToken') ||
+      sessionStorage.getItem('BBB_sessionToken');
+    if (!token) return;
+    const bytes = new TextEncoder().encode(JSON.stringify([location.origin, token]));
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return;
+  }
+}
+
 export function participantCount() {
   return document.querySelector('[data-test-users-count]')?.getAttribute('data-test-users-count');
 }
@@ -37,6 +50,8 @@ function readRow(row: Element) {
 }
 
 export class BBBAdapter implements PlatformAdapter {
+  constructor(private readonly restored: ObservedMessage[] = []) {}
+
   observeChat(listener: (state: ChatState) => void, onMessage?: (m: ObservedMessage) => void) {
     let chat: Element | null | undefined;
     let opened = false;
@@ -44,6 +59,13 @@ export class BBBAdapter implements PlatformAdapter {
     let self = '';
     const seen = new Set<string>();
     const authors = new Map<number, string>();
+    for (const message of this.restored) {
+      if (message.sourceId) seen.add(message.sourceId);
+      if (message.sequence !== undefined) {
+        highWater = Math.max(highWater, message.sequence);
+        if (message.author) authors.set(message.sequence, message.author);
+      }
+    }
     const scan = (rows: Iterable<Element>, origin: ObservedMessage['origin']) => {
       const previousMax = highWater;
       for (const row of rows) {
@@ -59,6 +81,7 @@ export class BBBAdapter implements PlatformAdapter {
           if (author) authors.set(sequence, author);
         }
         onMessage?.({
+          sourceId: data.id, sequence: Number.isFinite(sequence) ? sequence : undefined,
           eventId: crypto.randomUUID(), text: data.text, platformTime: data.platformTime,
           author, own: !!self && author === self,
           authorEvidence: data.author ? 'explicit' : author ? 'inferred' : 'unknown',
@@ -97,6 +120,7 @@ export class BBBAdapter implements PlatformAdapter {
     inspect();
     const timer = window.setInterval(inspect, 800);
     return () => {
+      if (chat && publicChat() === chat) scan(chat.querySelectorAll(rowSelector), 'observed');
       observer.disconnect();
       window.clearInterval(timer);
     };
