@@ -8,30 +8,33 @@
 </head>
 <body>
   <header>
-    <div><p class="eyebrow">Ассистент преподавателя</p><h1>Итог занятия</h1></div>
+    <div><p class="eyebrow">Ассистент преподавателя</p><h1>Итог пары</h1></div>
     <div id="actions" class="actions" hidden>
       <button id="edit" type="button">Редактировать</button>
-      <button id="print" class="primary" type="button">Скачать PDF</button>
+      <button id="print" class="primary" type="button">Печать / сохранить PDF</button>
     </div>
   </header>
   <main>
     <p id="notice" role="status">Открываем отчёт…</p>
     <article id="report" hidden>
+      <p id="date" class="muted"></p>
+      <div id="coverage"></div>
+      <div class="summary-grid">
       <section>
-        <h2>Короткий итог</h2>
-        <p id="date" class="muted"></p>
-        <p id="coverage"></p>
+        <h2>Сводка занятия</h2>
         <p id="summary" class="multiline"></p>
         <p id="summary-note" class="muted" role="status"></p>
         <button id="generate" type="button" hidden>Составить итог с ИИ</button>
       </section>
-      <section>
-        <h2>Главные вопросы</h2>
-        <div id="questions"></div>
-      </section>
+
       <section>
         <h2>Технические проблемы</h2>
         <div id="issues"></div>
+      </section>
+      </div>
+      <section>
+        <h2>Основные вопросы</h2>
+        <div id="questions"></div>
       </section>
       <section>
         <h2>К следующей паре</h2>

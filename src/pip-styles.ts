@@ -1,3 +1,4 @@
+import { groupStyles } from './groups-view';
 import { tokens } from './styles';
 
 export const pipStyles = `
@@ -5,6 +6,8 @@ export const pipStyles = `
 html, body { height: 100%; margin: 0 }
 body { ${tokens}; background: var(--bg); display: flex; flex-direction: column }
 header { padding: 10px 12px 9px; background: var(--paper); border-bottom: 1px solid var(--line) }
+#alerts { margin-top: 7px; padding: 7px 9px; font-size: 13px; font-weight: 600; white-space: pre-line; background: #fff1cd; color: #69430c; border-radius: 8px; max-height: 28vh; overflow: auto }
+#alerts.urgent { color: #87251d; background: #ffe2dd; border-left: 4px solid #b43525 }
 .top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px }
 .top-line strong { font-size: 13px }
 #status { font-size: 10px; color: var(--link); background: var(--soft); padding: 3px 7px; border-radius: 12px }
@@ -32,5 +35,14 @@ section + section { margin-top: 12px }
 .group-count { flex: none; background: var(--soft); color: var(--link); padding: 1px 5px; border-radius: 7px; font-size: 11px; font-weight: 650 }
 #ai-issues .group-count { color: #50370c; background: #f5e5bb }
 footer { font-size: 10px; color: var(--muted); padding: 6px 12px; border-top: 1px solid var(--line) }
+#ai-feed li {flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;padding:12px}
+#ai-feed .group-count{font-weight:500;align-self:flex-start;background:none;padding:0;color:var(--muted)}
+#ai-feed h2{font-size:14px;margin:8px 0}
+@media(min-width:500px){
+#ai-feed:has(#issue-section:not([hidden])):has(#question-section:not([hidden])){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;align-content:start}
+#ai-status{grid-column:1/-1}
+section + section{margin-top:0}
+}
 [hidden] { display: none !important }
+${groupStyles}
 `;

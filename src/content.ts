@@ -1,3 +1,6 @@
+import { formatChatTime } from './report-format';
+import { createNotice } from './notice';
+import { TechnicalAlerts } from './technical-alerts';
 import { checkDevices, readDevices } from './devices';
 import { buildLessonReport } from './lesson-report';
 import type { DeviceCheck } from './device-types';
@@ -43,7 +46,9 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
   let chat: ChatState = 'unavailable',
     messages: ObservedMessage[] = [],
     stop: (() => void) | undefined;
+  let alerts: TechnicalAlerts | undefined;
   let analysisSession: AnalysisSession | undefined;
+  let updatedAt: number | undefined;
   let analysisDeadline: number | undefined;
   let analysisBusy = false,
     analysisError = '';
@@ -75,12 +80,23 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
   const roomKey = bbb ? bbbSessionKey() : Promise.resolve(undefined);
   const completed = new WeakMap<AnalysisSession, number>();
 
+  let archived = new Set<string>();
+
+  function moveGroup(key: string, archive: boolean) {
+    const state = snapshot();
+    if (![...state.compiledQuestions, ...state.compiledTechnicalIssues].some(g => g.groupKey === key)) return;
+    if (archive) archived.add(key);
+    else archived.delete(key);
+    if (active) persistLesson();
+    render();
+  }
+
   function persistLesson() {
     if (!chrome.storage) return;
     const session = active ? analysisSession : undefined;
     void roomKey.then(room => chrome.runtime.sendMessage({
       type: 'lesson-save',
-      request: session && (!bbb || room) ? { room, state: session.serialize() } : null
+      request: session && (!bbb || room) ? { room, archived: [...archived], state: session.serialize() } : null
     })).then(ok => {
       if (!ok) console.warn('Не удалось сохранить состояние пары');
     }).catch(() => console.warn('Хранилище пары недоступно'));
@@ -90,15 +106,18 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       shown = !shown;
       render();
     },
-    start: (restored?: AnalysisSession) => {
+    start: (restored?: AnalysisSession, archive: string[] = []) => {
       if (active) return;
       clearAnalysisTimer();
+      archived = new Set(archive);
       messages = restored?.getEvents().map(event => ({
         eventId: event.eventId, observedAt: event.observedAt, text: event.text,
         platformTime: event.platformTime.raw, own: event.own ?? false, origin: 'observed',
         sourceId: event.sourceId, sequence: event.sequence, author: event.author,
         authorEvidence: event.authorEvidence ?? 'unknown'
       })) ?? [];
+      alerts = new TechnicalAlerts(render);
+      updatedAt = undefined;
       analysisSession = restored ?? new AnalysisSession();
       analysisBusy = false;
       analysisDeadline = undefined;
@@ -118,6 +137,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
           if (analysisSession?.add(message)) {
             persistLesson();
             scheduleAnalysis();
+            alerts?.add(message);
           }
           render();
         }
@@ -126,6 +146,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     },
     stop: () => {
       if (!active) return;
+      alerts?.stop();
       stop?.();
       clearAnalysisTimer();
       stop = undefined;
@@ -161,7 +182,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
         }
         pip = opened;
         pip.document.title = 'Чат занятия';
-        pipView = createChatView(pip.document, pipMode, mode => { pipMode = mode; });
+        pipView = createChatView(pip.document, pipMode, mode => { pipMode = mode; }, moveGroup);
         pip.addEventListener(
           'pagehide',
           () => {
@@ -247,6 +268,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
         await chrome.runtime.sendMessage({ type: 'teacher-run-analysis', request });
       if (!response.ok || !response.result) throw new Error(response.error);
       session.accept(request, response.result);
+      if (session === analysisSession) updatedAt = Date.now();
     } catch (error) {
       session.retry(request);
       failure = describeAnalysisError(error instanceof Error ? error.message : '');
@@ -276,8 +298,23 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     reply?.(snapshot());
   }
   function snapshot() {
+    const events = analysisSession?.getEvents() ?? [];
+    const times = new Map(events.map(event => [
+      event.eventId, event.platformTime?.raw || (event.observedAt ? event.observedAt.slice(11, 16) + ' UTC' : '')
+    ]));
+    function groupInfo(kind: string, ids: string[]) {
+      const lastId = ids[ids.length - 1];
+      const groupKey = kind + ':' + lastId;
+      const first = formatChatTime(times.get(ids[0]) ?? '').split(' - ')[0];
+      const last = formatChatTime(times.get(lastId) ?? '').split(' - ').pop();
+      const lastTime = first && last && first !== last ? first + ' - ' + last : last || first;
+      return { groupKey, lastTime, archived: archived.has(groupKey) };
+    }
+
     return {
       bbb,
+      alerts: alerts?.snapshot(),
+      updatedAt, startedAt: analysisSession?.startedAt,
       participants: bbb ? participantCount() : undefined,
       deviceCheck,
       active,
@@ -294,16 +331,37 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       analysisBusy,
       analysisError,
       analysisPending:
-        analysisSession?.getEvents().filter((e) => e.processingStatus === 'pending').length ?? 0,
-      compiledQuestions: analysisSession?.getDisplayQuestions() ?? [],
-      compiledTechnicalIssues: analysisSession?.getDisplayTechnicalIssues() ?? [],
+        events.filter((e) => e.processingStatus === 'pending').length,
+      compiledQuestions: (analysisSession?.getDisplayQuestions() ?? []).map(question => ({
+        ...question, ...groupInfo('question', question.eventIds)
+      })),
+      compiledTechnicalIssues: (analysisSession?.getDisplayTechnicalIssues() ?? []).map(issue => ({
+        ...issue, ...groupInfo('issue', issue.eventIds)
+      })),
       analysisDueAt,
       report: analysisSession?.getReport(),
       analysisSummary: analysisSession?.getSummary()
     };
   }
+  let warning: ReturnType<typeof createNotice> | undefined;
   function render() {
     pipView?.render(snapshot());
+    const urgent = !pip && active && alerts?.snapshot().find(item => item.urgent);
+    if (!urgent) {
+      warning?.render();
+      return;
+    }
+    if (!warning) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      warning = createNotice(host.attachShadow({ mode: 'closed' }));
+    }
+    warning.render({
+      key: urgent.key,
+      title: 'Проверьте связь',
+      message: urgent.text,
+      tone: 'danger'
+    });
   }
   if (chrome.storage && performance.getEntriesByType('navigation').some(entry =>
     (entry as PerformanceNavigationTiming).type === 'reload'
@@ -311,7 +369,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     void roomKey.then(async room => {
       if (bbb && !room) return;
       const saved = await chrome.runtime.sendMessage({ type: 'lesson-load' });
-      if (saved?.state && saved.room === room && !analysisSession) actions.start(new AnalysisSession(saved.state));
+      if (saved?.state && saved.room === room && !analysisSession) actions.start(new AnalysisSession(saved.state), saved.archived);
     });
   }
   chrome.runtime.onMessage.addListener((m, _sender, reply) => {
@@ -324,6 +382,11 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       return;
     }
     if (m.type !== 'teacher-command') return;
+    if (m.command === 'move-group' && m.groupKey && typeof m.value === 'boolean') {
+      moveGroup(m.groupKey, m.value);
+      reply(snapshot());
+      return;
+    }
     if (m.command === 'check-devices') {
       if (deviceCheck.phase !== 'running') {
         deviceCheck = { phase: 'running' };
@@ -390,6 +453,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     reply(snapshot());
   });
   window.addEventListener('pagehide', () => {
+    alerts?.stop();
     stop?.();
     clearAnalysisTimer();
     pip?.close();

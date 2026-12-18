@@ -1,3 +1,5 @@
+import { renderGroups, renderArchive, type MoveGroup } from './groups-view';
+import { formatChatTime } from './report-format';
 import { applyTheme } from './theme';
 import panelTemplate from './templates/panel.html';
 import type { ChatState, ObservedMessage } from './adapter';
@@ -23,14 +25,18 @@ export type ViewState = {
   supported: boolean;
   messages: ObservedMessage[];
   analysisBusy?: boolean;
+  alerts?: { text: string; urgent: boolean }[];
+  startedAt?: string;
+  updatedAt?: number;
   analysisError?: string;
   analysisPending?: number;
-  compiledQuestions?: { questionId: string; text: string; eventIds: string[] }[];
-  compiledTechnicalIssues?: { issueId: string; text: string; eventIds: string[] }[];
+  compiledQuestions?: { archived?: boolean; lastTime?: string; questionId: string; text: string; eventIds: string[] }[];
+  compiledTechnicalIssues?: { archived?: boolean; lastTime?: string; issueId: string; text: string; eventIds: string[] }[];
   analysisDueAt?: number;
   analysisSummary?: AnalysisSummary; report?: ReportInterval[];
 };
 type Actions = {
+  moveGroup?: MoveGroup;
   toggle(): void;
   start(): void;
   stop(): void;
@@ -180,13 +186,16 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       get('panel').hidden = !state.shown;
       get('hide').hidden = detached;
       get('launcher').setAttribute('aria-expanded', String(state.shown));
-      setText('lesson', state.active ? 'Пара идёт' : state.ended ? 'Пара завершена' : 'Всё важное — рядом');
+      const elapsed = state.active && state.startedAt ? Math.max(0, Math.floor((Date.now() - Date.parse(state.startedAt)) / 1000)) : 0;
+      get('elapsed').hidden = !state.active;
+      setText('elapsed', [Math.floor(elapsed / 3600), Math.floor(elapsed / 60) % 60, elapsed % 60].map(n => String(n).padStart(2, '0')).join(':'));
+      setText('lesson', state.active ? 'Пара идёт' : state.ended ? 'Пара завершена' : 'До начала пары');
       setText(
         'chat',
         !state.active
-          ? 'Наблюдение выключено'
+          ? 'Сбор выключен'
           : state.chat === 'available'
-            ? 'Чат открыт'
+            ? 'Сбор включён'
             : state.chat === 'opening'
               ? 'Открываем чат…'
               : 'Чат недоступен'
@@ -200,11 +209,11 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
         'hint',
         state.active
           ? state.chat === 'available'
-            ? 'Следите за сообщениями, пока ведёте пару. Оставьте общий чат открытым.'
+            ? 'Сбор сообщений включён.'
             : 'Откройте общий чат вручную, чтобы получать сообщения.'
           : state.ended
             ? 'Сообщения доступны до обновления вкладки. Новое занятие очистит этот список.'
-            : 'Начните занятие, чтобы собрать сообщения чата в одном месте.'
+            : 'Начните сбор, когда будете готовы.'
       );
       get('start').hidden = state.active;
       get('stop').hidden = !state.active;
@@ -262,16 +271,17 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       );
       setText(
         'analysis-status',
-        state.analysisError ||
+        (state.analysisError ? state.analysisError + (state.active && state.chat === 'available' ? ' Сбор чата продолжается.' : '') : '') ||
           (state.analysisBusy
             ? 'Идёт анализ сообщений'
             : state.analysisDueAt
               ? `Следующий анализ через ${Math.max(0, Math.ceil((state.analysisDueAt - Date.now()) / 1000))} с`
-              : state.compiledQuestions?.length
+              : state.updatedAt ? 'Результаты обновлены в ' + new Date(state.updatedAt).toLocaleTimeString('ru', {hour:'2-digit', minute:'2-digit'})
+            : state.compiledQuestions?.length
                 ? `Обобщённых вопросов: ${state.compiledQuestions.length}`
                 : state.compiledTechnicalIssues?.length
                   ? `Технических проблем: ${state.compiledTechnicalIssues.length}`
-                  : 'Результатов анализа пока нет')
+                  : state.updatedAt ? 'Анализ завершён' : 'Результатов анализа пока нет')
       );
     get('report').hidden = !state.ended;
     setText('report-status', state.analysisBusy ? 'Анализируем оставшиеся сообщения…' : state.analysisError ? `Отчёт неполный: ${state.analysisError}` : state.analysisPending ? `Не обработано сообщений: ${state.analysisPending}. Повторите анализ ниже.` : state.report?.length ? `Вопросов в сообщениях: ${state.analysisSummary?.questionCount ?? 0}` : 'В обработанных сообщениях вопросов не найдено.');
@@ -297,18 +307,11 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
       }));
     }
 
-      const questions = get('questions');
-      const questionKey = JSON.stringify(state.compiledQuestions ?? []);
-      if (questions.dataset.key !== questionKey) {
-        questions.dataset.key = questionKey;
-        questions.replaceChildren(
-          ...(state.compiledQuestions ?? []).map((question) => {
-            const item = doc.createElement('li');
-            item.textContent = `${question.text} · ${question.eventIds.length}`;
-            return item;
-          })
-        );
-      }
+      const questions = state.compiledQuestions ?? [];
+      const issues = state.compiledTechnicalIssues ?? [];
+      renderGroups(get('questions'), questions.filter(g => !g.archived), actions.moveGroup);
+      renderGroups(get('technical-issues'), issues.filter(g => !g.archived), actions.moveGroup);
+      renderArchive(get('group-archive'), [...questions, ...issues], actions.moveGroup);
       const buckets = get('question-buckets');
       const bucketKey = JSON.stringify(state.analysisSummary?.questionBuckets ?? []);
       if (buckets.dataset.key !== bucketKey) {
@@ -321,18 +324,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
           })
         );
       }
-      const issues = get('technical-issues');
-      const issueKey = JSON.stringify(state.compiledTechnicalIssues ?? []);
-      if (issues.dataset.key !== issueKey) {
-        issues.dataset.key = issueKey;
-        issues.replaceChildren(
-          ...(state.compiledTechnicalIssues ?? []).map((issue) => {
-            const item = doc.createElement('li');
-            item.textContent = `${issue.text} · Реплик: ${issue.eventIds.length}`;
-            return item;
-          })
-        );
-      }
+      setText('live-alerts', (state.alerts ?? []).map(alert => alert.text).join(' · '));
       const visible = state.messages.filter((m) => state.history || m.origin === 'observed');
       setText(
         'empty',
@@ -368,7 +360,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
                 : 'Новое сообщение';
           origin.className = message.origin !== 'observed' ? 'origin' : message.own ? 'own' : '';
           const time = doc.createElement('span');
-          time.textContent = message.platformTime ?? 'Время не указано';
+          time.textContent = formatChatTime(message.platformTime ?? 'Время не указано');
           meta.append(origin, time);
           const text = doc.createElement('p');
           text.className = 'message-text';

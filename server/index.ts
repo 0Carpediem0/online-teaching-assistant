@@ -1,3 +1,5 @@
+import technicalPrompt from './technical-prompt.txt';
+import { batchLimit, validSignals } from '../src/technical-signals';
 import analysisPrompt from './analysis-prompt.txt';
 import reportPrompt from './report-prompt.txt';
 import { summaryFormat, validGeneratedSummary, validSummaryRequest, type SummaryRequest } from '../src/report-summary';
@@ -76,6 +78,7 @@ function validRequest(value: unknown): value is AnalysisRequest {
 async function requestModel(
   messages: { role: string; content: string }[], outputFormat: object, timeoutMs: number, maxTokens: number
 ): Promise<string> {
+  const started = Date.now();
   let response: Response;
   try {
     response = await fetch(provider === 'deepseek' ? 'https://api.deepseek.com/chat/completions' : new URL('/api/chat', ollama), {
@@ -95,6 +98,14 @@ async function requestModel(
   const payload = provider === 'deepseek'
     ? await response.json() as { choices?: { message?: { content?: string | null } }[] }
     : await response.json() as { message?: { content?: string } };
+  if (provider === 'deepseek' && process.env.ANALYSIS_METRICS === '1') {
+    const usage = (payload as {usage?: Record<string, number>}).usage;
+    console.info(JSON.stringify({
+      channel: maxTokens === 160 ? 'technical' : maxTokens === 850 ? 'summary' : 'analysis',
+      elapsedMs: Date.now() - started, input: usage?.prompt_tokens,
+      cached: usage?.prompt_cache_hit_tokens, output: usage?.completion_tokens
+    }));
+  }
   const content = provider === 'deepseek'
     ? payload.choices?.[0]?.message?.content
     : payload.message?.content;
@@ -143,7 +154,7 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/healthz') {
     res.writeHead(200).end(JSON.stringify({ status: 'ok' })); return;
   }
-  if (req.method !== 'POST' || (req.url !== '/v1/analyze' && req.url !== '/v1/report-summary')) {
+  if (req.method !== 'POST' || (req.url !== '/v1/technical' && req.url !== '/v1/analyze' && req.url !== '/v1/report-summary')) {
     res.writeHead(404).end(JSON.stringify({ error: 'not_found' })); return;
   }
   if (apiToken) {
@@ -167,6 +178,26 @@ const server = createServer(async (req, res) => {
       request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     } catch {
       res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' })); return;
+    }
+    if (req.url === '/v1/technical') {
+      if (provider !== 'deepseek' || process.env.FAST_TECHNICAL_ALERTS === '0') {
+        res.writeHead(200).end(JSON.stringify({ enabled: false }));
+        return;
+      }
+      const texts = (request as { messages?: unknown } | null)?.messages;
+      if (!Array.isArray(texts) || !texts.length || texts.length > batchLimit ||
+          !texts.every(text => typeof text === 'string' && text.trim() && text.length <= 4000)) {
+        res.writeHead(400).end(JSON.stringify({ error: 'invalid_request' }));
+        return;
+      }
+      const content = await requestModel([
+        { role: 'system', content: technicalPrompt.trim() },
+        { role: 'user', content: JSON.stringify(texts) }
+      ], {}, 6000, 160);
+      const signals = JSON.parse(content)?.signals;
+      if (!validSignals(signals, texts.length)) throw new Error('invalid_model_response');
+      res.writeHead(200).end(JSON.stringify({ enabled: true, signals }));
+      return;
     }
     if (req.url === '/v1/report-summary') {
       if (!validSummaryRequest(request)) {

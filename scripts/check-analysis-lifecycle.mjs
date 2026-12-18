@@ -19,6 +19,7 @@ const mocks = {
       for (const event of messages) event.processingStatus = 'in_flight';
       return messages.length ? { messages } : null;
     }
+    serialize() { return { events: this.events }; }
     getEvents() { return this.events; }
     getDisplayQuestions() { return []; }
     getDisplayTechnicalIssues() { return this.issues; }
@@ -34,6 +35,7 @@ const mocks = {
 };
 const output = await build({
   entryPoints: ['src/content.ts'],
+  loader: { '.html': 'text' },
   bundle: true,
   write: false,
   format: 'iife',
@@ -69,7 +71,8 @@ globalThis.window = {
   clearInterval() {},
   addEventListener() {},
   setTimeout: (callback, delay) => {
-    lastDelay = delay;
+
+    if (delay === 0 || delay > 600) lastDelay = delay;
     const id = ++nextId;
     callbacks.set(id, callback);
     return id;
@@ -102,6 +105,10 @@ globalThis.chrome = {
       }
     },
     sendMessage: async (message) => {
+      if (message.type === 'teacher-technical') {
+        assert.equal(message.request.messages.length, 3);
+        return {ok:true, result:{signals:['sound','none','none']}};
+      }
       if (message.type === 'teacher-save-report') reports.push(message.report);
       if (message.type !== 'teacher-run-analysis') return { ok: true };
       analysisRequests++;
@@ -113,7 +120,7 @@ new Function(Buffer.from(output.outputFiles[0].contents).toString())();
 const send = (name) => command({ type: 'teacher-command', command: name }, {}, () => {});
 send('start');
 observeMessage({ eventId: 'q1', text: 'Когда сдавать работу?', origin: 'observed' });
-assert.equal(callbacks.size, 1, 'Новое сообщение должно запланировать анализ');
+assert.equal(callbacks.size, 2, 'Планируются оба независимых анализа');
 assert.ok(lastDelay >= 11_900 && lastDelay <= 12_000);
 const pending = [...callbacks.values()][0];
 send('stop');
@@ -180,7 +187,12 @@ try {
   assert.deepEqual(submitted, [['live-1', 'live-2']]);
 
   observeMessage({ eventId: 'live-3', text: 'Есть ли пример?', origin: 'observed' });
-  assert.equal(callbacks.size, 0, 'Пока модель отвечает, новый запрос не запускается');
+  assert.equal(callbacks.size, 1, 'Остался только таймер быстрых уведомлений');
+  const [fastId, fast] = [...callbacks.entries()][0];
+  callbacks.delete(fastId);
+  fast();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.match((await request('state')).alerts[0].text, /Звук/);
   now += 12_500;
   release({ ok: true, result: { compiledTechnicalIssues: [{
     issueId: 'sound', text: 'Преподавателя не слышно', eventIds: ['live-1'], topicId: null
@@ -188,11 +200,12 @@ try {
   await new Promise(resolve => setTimeout(resolve, 0));
   state = await request('state');
   assert.equal(state.compiledTechnicalIssues[0].issueId, 'sound');
+  assert.match(state.alerts[0].text, /Звук/);
   assert.equal(lastDelay, 0, 'Готовый пакет отправляется сразу после текущего запроса');
-  [...callbacks.values()][0]();
+  [...callbacks.values()].at(-1)();
   assert.deepEqual(submitted, [['live-1', 'live-2'], ['live-3']]);
   await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(callbacks.size, 0, 'Пустая очередь не вызывает модель');
+  assert.equal(callbacks.size, 1, 'Остался только таймер скрытия уведомления');
   console.log('Short batches and model-only technical classification passed');
 } finally {
   Date.now = originalNow;

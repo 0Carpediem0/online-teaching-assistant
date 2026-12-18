@@ -77,6 +77,14 @@ export class TelemostAdapter implements PlatformAdapter {
     const emitted = new WeakMap<Element, string>();
     const counts = new Map<string, number>();
     let waitingUntil = 0;
+    let settleTimer: number | undefined;
+    const observer = new MutationObserver(() => {
+      if (settleTimer !== undefined) return;
+      settleTimer = window.setTimeout(() => {
+        settleTimer = undefined;
+        inspect();
+      }, 50);
+    });
     const inspect = (final = false) => {
       const chat = panel(),
         now = Date.now();
@@ -84,6 +92,10 @@ export class TelemostAdapter implements PlatformAdapter {
         openings++;
         openingUntil = now + 2500;
         pending = new WeakMap();
+      }
+      if (chat !== previousPanel) {
+        observer.disconnect();
+        if (chat) observer.observe(chat, { childList: true, subtree: true, characterData: true });
       }
       previousPanel = chat;
       if (chat) waitingUntil = 0;
@@ -117,7 +129,16 @@ export class TelemostAdapter implements PlatformAdapter {
           };
           pending.set(row, candidate);
         }
-        if ((!final && now - candidate.since < 700) || emitted.get(row) === signature) continue;
+        if (emitted.get(row) === signature) continue;
+        if (!final && now - candidate.since < 180) {
+          if (settleTimer === undefined) {
+            settleTimer = window.setTimeout(() => {
+              settleTimer = undefined;
+              inspect();
+            }, 180 - (now - candidate.since));
+          }
+          continue;
+        }
         emitted.set(row, signature);
         if (occurrence <= (counts.get(signature) ?? 0)) continue;
         counts.set(signature, occurrence);
@@ -143,6 +164,8 @@ export class TelemostAdapter implements PlatformAdapter {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', poll);
       inspect(true);
+      observer.disconnect();
+      window.clearTimeout(settleTimer);
     };
   }
 }

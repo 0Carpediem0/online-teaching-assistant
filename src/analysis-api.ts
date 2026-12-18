@@ -1,4 +1,4 @@
-export async function callAnalysisApi(path: '/v1/analyze' | '/v1/report-summary', payload: unknown) {
+export async function callAnalysisApi(path: '/v1/technical' | '/v1/analyze' | '/v1/report-summary', payload: unknown) {
   try {
     const settings = await chrome.storage.local.get(['analysisEndpoint', 'analysisToken']);
     const endpoint = typeof settings.analysisEndpoint === 'string'
@@ -10,7 +10,7 @@ export async function callAnalysisApi(path: '/v1/analyze' | '/v1/report-summary'
       credentials: 'omit',
       redirect: 'error',
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(125_000)
+      signal: AbortSignal.timeout(path === '/v1/technical' ? 8000 : 125_000)
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({})) as { error?: string };
