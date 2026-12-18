@@ -1,3 +1,4 @@
+import { formatChatTime, formatSteps } from './report-format';
 import { applyTheme } from './theme';
 import { REPORT_KEY, type LessonReport, type ReportEdits, type ReportItem, type ReportStatus, type StoredReport } from './lesson-report';
 
@@ -61,14 +62,14 @@ function groupList(container: HTMLElement, items: ReportItem[], statuses: Report
   }
   container.replaceChildren(...byFrequency(items).map(item => {
     const row = textElement('div', '', 'item');
-    const times = [...new Set(item.messages.map(message => message.time).filter(Boolean))];
+    const times = [...new Set(item.messages.map(message => formatChatTime(message.time)).filter(Boolean))];
     const mark = statuses[item.id];
-    const parts = [`Реплик: ${item.messages.length}`, item.lastTime ? 'Последняя реплика: ' + item.lastTime : times.join(', '), mark && statusLabels[mark]].filter(Boolean);
+    const parts = [`Реплик: ${item.messages.length}`, item.lastTime ? 'Последняя реплика: ' + formatChatTime(item.lastTime) : times.join(', '), mark && statusLabels[mark]].filter(Boolean);
     const details = document.createElement('details');
     details.append(textElement('summary', 'Исходные сообщения'));
     const list = document.createElement('ul');
     for (const message of item.messages) {
-      list.append(textElement('li', [message.time, message.text].filter(Boolean).join(' · ')));
+      list.append(textElement('li', [formatChatTime(message.time), message.text].filter(Boolean).join(' · ')));
     }
     details.append(list);
     row.append(textElement('p', item.text, 'item-title'), textElement('p', parts.join(' · '), 'item-meta'), details);
@@ -128,7 +129,7 @@ function render() {
   get('date').textContent = formatDate(report);
   get('coverage').textContent = `Собрано: ${report.collected} · Обработано: ${report.analyzed} · Без анализа: ${remaining}`;
   get('summary').textContent = edits.summary ?? defaultSummary(current);
-  get('next-steps').textContent = edits.nextSteps ?? defaultNextSteps(current);
+  get('next-steps').textContent = formatSteps(edits.nextSteps ?? defaultNextSteps(current));
   const evidenceMissing = report.analyzed ? '' : 'Обработанных сообщений пока нет.';
   groupList(get('questions'), report.questions, edits.statuses, evidenceMissing || 'В обработанных сообщениях учебных вопросов не найдено.');
   groupList(get('issues'), report.technicalIssues, {}, evidenceMissing || 'В обработанных сообщениях технических жалоб не найдено.');

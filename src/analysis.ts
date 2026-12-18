@@ -1,3 +1,4 @@
+import { formatChatTime } from './report-format';
 import type { ObservedMessage } from './adapter';
 
 export type MessageKind = 'question' | 'technical_issue' | 'other' | 'uncertain';
@@ -69,7 +70,7 @@ export function parsePlatformTime(raw: string): number | null {
 
 export function normalizeMessage(message: ObservedMessage, sessionId: string): ChatEvent | null {
   if (message.origin !== 'observed' || !message.text.trim()) return null;
-  const raw = message.platformTime?.trim() ?? '';
+  const raw = formatChatTime(message.platformTime?.trim() ?? '');
   return {
     schemaVersion: '1.0',
     eventId: message.eventId,
