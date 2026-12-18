@@ -19,6 +19,7 @@ const mocks = {
       for (const event of messages) event.processingStatus = 'in_flight';
       return messages.length ? { messages } : null;
     }
+    serialize() { return { events: this.events }; }
     getEvents() { return this.events; }
     getDisplayQuestions() { return []; }
     getDisplayTechnicalIssues() { return this.issues; }
@@ -71,7 +72,7 @@ globalThis.window = {
   addEventListener() {},
   setTimeout: (callback, delay) => {
 
-    if (delay !== 600) lastDelay = delay;
+    if (delay === 0 || delay > 600) lastDelay = delay;
     const id = ++nextId;
     callbacks.set(id, callback);
     return id;

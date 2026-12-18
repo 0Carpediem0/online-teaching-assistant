@@ -1,3 +1,4 @@
+import { groupStyles } from './groups-view';
 import { tokens } from './styles';
 
 export const pipStyles = `
@@ -34,5 +35,14 @@ section + section { margin-top: 12px }
 .group-count { flex: none; background: var(--soft); color: var(--link); padding: 1px 5px; border-radius: 7px; font-size: 11px; font-weight: 650 }
 #ai-issues .group-count { color: #50370c; background: #f5e5bb }
 footer { font-size: 10px; color: var(--muted); padding: 6px 12px; border-top: 1px solid var(--line) }
+#ai-feed li {flex-direction:column;align-items:stretch;gap:6px;border-radius:14px;padding:12px}
+#ai-feed .group-count{font-weight:500;align-self:flex-start;background:none;padding:0;color:var(--muted)}
+#ai-feed h2{font-size:14px;margin:8px 0}
+@media(min-width:500px){
+#ai-feed:has(#issue-section:not([hidden])):has(#question-section:not([hidden])){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:14px;align-content:start}
+#ai-status{grid-column:1/-1}
+section + section{margin-top:0}
+}
 [hidden] { display: none !important }
+${groupStyles}
 `;

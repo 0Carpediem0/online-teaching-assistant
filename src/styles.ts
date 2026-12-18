@@ -1,4 +1,5 @@
-export const tokens = `--ink:var(--bbb-ink,#20342d);--muted:var(--bbb-muted,#65746c);--link:var(--bbb-link,#246a51);--accent:var(--bbb-accent,#246a51);--on-accent:var(--bbb-foreground,white);--soft:var(--bbb-accent,#eaf3ed);--line:var(--bbb-line,#e1e7e1);--paper:#fff;--bg:var(--bbb-bg,#f6f8f4);--warn:#865b19;font:13px/1.5 'Segoe UI',system-ui,sans-serif;color:var(--ink)`;
+import { groupStyles } from './groups-view';
+export const tokens = `--ink:var(--bbb-ink,#20342d);--muted:var(--bbb-muted,#65746c);--link:var(--bbb-link,#246a51);--accent:var(--bbb-accent,#246a51);--on-accent:var(--bbb-foreground,white);--soft:var(--bbb-accent,#eaf3ed);--line:var(--bbb-line,#e1e7e1);--paper:#fff;--bg:var(--bbb-bg,#f1f6f1);--warn:#865b19;font:13px/1.5 'Segoe UI',system-ui,sans-serif;color:var(--ink)`;
 export const styles = `
 #mic-level{height:12px!important;border-radius:20px;background:var(--bbb-accent,#e8eee9);overflow:hidden;margin:14px 0 7px}#mic-fill{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--bbb-edge,#77ba96),var(--bbb-meter,#246a51));transform:scaleX(0);transform-origin:left;transition:transform 160ms ease-out;border-radius:20px}#diagnostic-body>.device-check-heading{margin:18px 0 14px;padding:12px;border-radius:18px;background:var(--bbb-accent,#eaf3ed)}#diagnostic-body .diagnostic-card{margin:10px 0;padding:16px}#diagnostic-body .device-check{margin:0;padding:0}#device-mic{font-size:13px;line-height:1.5}#device-mic[data-tone=ok]{color:var(--link)}#device-mic[data-tone=warning]{color:var(--warn)}#diagnostic-screen h1{font-size:24px}#device-results{padding:0}#device-results>details{margin:10px 3px}#speaker-test{margin:0}#speaker-status{margin-top:8px}
 
@@ -26,4 +27,25 @@ export const styles = `
 .toggles{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tile{min-width:0;font-size:11px;line-height:1.3;overflow-wrap:anywhere}.tile small{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.tile>span:not(.tile-icon){font-weight:600}#panel{overflow-y:auto}#panel .col-left{flex:0 0 240px}.analysis-feed{min-height:260px}#open-diagnostics.diagnostics-link{display:block;width:100%;height:auto;margin:0;padding:10px;font-size:12px;border-radius:14px}
 .col-left{display:flex;flex-direction:column;gap:12px}
 @media(max-width:540px){#panel #main-screen{flex-direction:column}#panel .col-left{flex-basis:auto}#diagnostic-body{display:block}}
+
+#panel{width:100%;max-width:666px;padding:16px;box-sizing:border-box}
+#panel #main-screen{gap:16px}
+#panel .session{border-radius:20px;padding:15px}
+#panel .session-top{align-items:flex-start;flex-direction:column;gap:7px}
+#panel .session h1{font-size:23px;margin:9px 0 3px}
+#panel .session #hint{margin:0 0 6px}
+#elapsed{font-size:20px;font-variant-numeric:tabular-nums}
+#panel .toggles{grid-template-columns:1fr;gap:8px}
+#panel .tile{aspect-ratio:auto;display:flex;justify-content:flex-start;gap:10px;padding:9px 12px;min-height:47px;font-size:13px;border-radius:15px}
+#panel .tile-icon{height:28px;width:28px}
+#panel .analysis-feed{min-height:200px;max-height:330px;padding:16px}
+#panel .analysis-feed h2{font-size:19px}
+#panel .analysis-feed h3{margin:12px 0 5px}
+#panel .analysis-feed ul{list-style:none;padding:0;margin:0}
+#panel .analysis-feed li{padding:9px 11px;background:var(--bg);border-radius:11px;margin:5px 0}
+#panel .analysis-feed details{margin-top:9px;color:var(--muted)}
+#panel .analysis-feed summary{cursor:pointer}
+#panel #technical-issues li,#live-alerts:not(:empty){display:block;background:#fff2d6;color:#714610;border-radius:12px;padding:9px}
+#panel #analyze{margin:0;align-self:flex-end;width:auto;padding:8px 17px;font-size:13px}
+${groupStyles}
 `;

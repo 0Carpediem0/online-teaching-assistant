@@ -21,12 +21,12 @@ function disconnected(message: string) {
     message
   });
 }
-async function send(command: string, value?: boolean) {
+async function send(command: string, value?: boolean, groupKey?: string) {
   if (tabId === undefined) return;
   try {
     const state = (await chrome.tabs.sendMessage(
       tabId,
-      { type: 'teacher-command', command, value },
+      { type: 'teacher-command', command, value, groupKey },
       { frameId: 0 }
     )) as State & { reportSaved?: boolean };
     connectionNotice.render();
@@ -46,6 +46,7 @@ async function send(command: string, value?: boolean) {
 const view = createView(
   app,
   {
+    moveGroup: (key, archive) => void send('move-group', archive, key),
     toggle: () => window.close(),
     start: () => void send('start'),
     stop: () => void send('stop'),

@@ -64,7 +64,7 @@ function groupList(container: HTMLElement, items: ReportItem[], statuses: Report
     const row = textElement('div', '', 'item');
     const times = [...new Set(item.messages.map(message => formatChatTime(message.time)).filter(Boolean))];
     const mark = statuses[item.id];
-    const parts = [`Реплик: ${item.messages.length}`, item.lastTime ? 'Последняя реплика: ' + formatChatTime(item.lastTime) : times.join(', '), mark && statusLabels[mark]].filter(Boolean);
+    const parts = [`Реплик: ${item.messages.length}`, item.lastTime ? 'Последняя реплика: ' + formatChatTime(item.lastTime) : times.length > 1 ? times[0] + ' - ' + times[times.length - 1] : times[0], mark && statusLabels[mark]].filter(Boolean);
     const details = document.createElement('details');
     details.append(textElement('summary', 'Исходные сообщения'));
     const list = document.createElement('ul');
@@ -82,12 +82,10 @@ function formatDate(report: LessonReport) {
   const hour = new Intl.DateTimeFormat('ru', { timeStyle: 'short', timeZone: report.timeZone });
   const start = new Date(report.startedAt);
   const end = new Date(report.endedAt);
-  const seconds = Math.max(0, Math.round((end.getTime() - start.getTime()) / 1000));
-  const duration = seconds < 60 ? `${seconds} сек.` : `${Math.floor(seconds / 60)} мин.`;
   const closingTime = day.format(start) === day.format(end)
     ? hour.format(end)
     : `${day.format(end)}, ${hour.format(end)}`;
-  return `${day.format(start)}, ${hour.format(start)} → ${closingTime} · ${duration}`;
+  return `${day.format(start)}, ${hour.format(start)} → ${closingTime}`;
 }
 
 function render() {
@@ -126,8 +124,19 @@ function render() {
     : remaining
       ? ['Отчёт неполный.', report.error || 'Повторить анализ можно в расширении, пока открыта вкладка этого занятия.'].join(' ')
       : '';
-  get('date').textContent = formatDate(report);
-  get('coverage').textContent = `Собрано: ${report.collected} · Обработано: ${report.analyzed} · Без анализа: ${remaining}`;
+  get('date').textContent = (report.bbb ? 'BigBlueButton УрФУ' : 'Яндекс Телемост') + ' · ' + formatDate(report);
+  const seconds = Math.max(0, Math.round((report.endedAt - Date.parse(report.startedAt)) / 1000));
+  const duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  get('coverage').replaceChildren(...[
+    ['Длительность, мин:сек', duration], ['Собрано реплик', String(report.collected)],
+    ['Обработано', String(report.analyzed)], ['Без анализа', String(remaining)]
+  ].map(([label, value]) => {
+    const card = document.createElement('div');
+    card.append(textElement('strong', value), textElement('span', label));
+    return card;
+  }));
+  get('coverage').classList.toggle('partial', remaining > 0);
+  get('summary-note').classList.toggle('failure', failed);
   get('summary').textContent = edits.summary ?? defaultSummary(current);
   get('next-steps').textContent = formatSteps(edits.nextSteps ?? defaultNextSteps(current));
   const evidenceMissing = report.analyzed ? '' : 'Обработанных сообщений пока нет.';

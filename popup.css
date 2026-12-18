@@ -1,6 +1,6 @@
 html,
 body {
-  width: 640px;
+  width: 666px;
   min-height: 100px;
   margin: 0;
   background: var(--bbb-bg,#f6f8f4);
@@ -42,5 +42,10 @@ body {
 [hidden] {
   display: none !important;
 }
-.open-saved-report { margin: 8px 12px; color: var(--bbb-link,#22664d); cursor: pointer; }
+.open-saved-report {
+  display:block; margin:0 16px 14px; width:calc(100% - 32px); padding:10px;
+  border:1px solid var(--bbb-line,#cfdfd5); border-radius:16px;
+  background:white; color:var(--bbb-link,#22664d); font:inherit; font-weight:600; cursor:pointer;
+}
+.open-saved-report:is(:hover,:focus-visible) { background:var(--bbb-accent,#12694e); color:var(--bbb-foreground,white); }
 #report-save-error { margin: 8px 12px; }

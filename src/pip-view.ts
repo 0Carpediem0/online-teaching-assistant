@@ -1,3 +1,5 @@
+import { renderGroups, renderArchive, type MoveGroup } from './groups-view';
+import { formatChatTime } from './report-format';
 import { applyTheme } from './theme';
 import pipTemplate from './templates/pip.html';
 import type { ChatState, ObservedMessage } from './adapter';
@@ -5,7 +7,7 @@ import { pipStyles } from './pip-styles';
 
 export type PipMode = 'chat' | 'ai';
 
-type Group = { lastTime?: string; text: string; eventIds: string[] };
+type Group = { archived?: boolean; lastTime?: string; text: string; eventIds: string[] };
 type PipState = {
   bbb?: boolean;
   active: boolean;
@@ -24,7 +26,8 @@ type PipState = {
 export function createChatView(
   doc: Document,
   initialMode: PipMode = 'chat',
-  onModeChange?: (mode: PipMode) => void
+  onModeChange?: (mode: PipMode) => void,
+  moveGroup?: MoveGroup
 ) {
   doc.body.innerHTML = pipTemplate;
   const style = doc.createElement('style');
@@ -44,8 +47,6 @@ export function createChatView(
   let latest: PipState | undefined;
   let displayedMessages: ObservedMessage[] = [];
   let messageKey = '';
-  let questionsKey = '';
-  let issuesKey = '';
 
   function renderChat(state: PipState) {
     const messages = state.messages.filter(message => state.history || message.origin === 'observed');
@@ -70,7 +71,7 @@ export function createChatView(
       if (message.platformTime) {
         const time = doc.createElement('span');
         time.className = 'time';
-        time.textContent = message.platformTime;
+        time.textContent = formatChatTime(message.platformTime);
         row.append(time);
       }
       chatList.append(row);
@@ -80,29 +81,16 @@ export function createChatView(
     if (atBottom) chatFeed.scrollTop = chatFeed.scrollHeight;
   }
 
-  function renderGroups(sectionId: string, listId: string, groups: Group[], previous: string) {
-    get(sectionId).hidden = groups.length === 0;
-    const key = JSON.stringify(groups);
-    if (key === previous) return key;
-    get(listId).replaceChildren(...[...groups].reverse().map(group => {
-      const row = doc.createElement('li');
-      const title = doc.createElement('span');
-      title.textContent = group.lastTime ? group.text + ' · ' + group.lastTime : group.text;
-      const count = doc.createElement('span');
-      count.className = 'group-count';
-      count.textContent = String(group.eventIds.length);
-      count.setAttribute('aria-label', `Число сообщений в группе: ${group.eventIds.length}`);
-      row.append(title, count);
-      return row;
-    }));
-    return key;
-  }
-
   function renderAi(state: PipState) {
-    const questions = state.compiledQuestions ?? [];
-    const issues = state.compiledTechnicalIssues ?? [];
-    questionsKey = renderGroups('question-section', 'ai-questions', questions, questionsKey);
-    issuesKey = renderGroups('issue-section', 'ai-issues', issues, issuesKey);
+    const allQuestions = state.compiledQuestions ?? [];
+    const allIssues = state.compiledTechnicalIssues ?? [];
+    const questions = allQuestions.filter(g => !g.archived);
+    const issues = allIssues.filter(g => !g.archived);
+    get('question-section').hidden = !questions.length;
+    get('issue-section').hidden = !issues.length;
+    renderGroups(get('ai-questions'), questions, moveGroup);
+    renderGroups(get('ai-issues'), issues, moveGroup);
+    renderArchive(get('group-archive'), [...allQuestions, ...allIssues], moveGroup);
     let status = '';
     if (state.analysisError) {
       status = 'Анализ не удался. Повторите в расширении.';
@@ -111,7 +99,7 @@ export function createChatView(
     } else if (state.analysisPending) {
       status = 'Сообщения в очереди на анализ.';
     } else if (!questions.length && !issues.length && !state.alerts?.length) {
-      status = 'Групп вопросов и жалоб пока нет.';
+      status = 'Ждём новые реплики. Здесь появятся вопросы и жалобы.';
     }
     if (aiStatus.textContent !== status) aiStatus.textContent = status;
     aiStatus.hidden = !status;
