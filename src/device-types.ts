@@ -24,12 +24,12 @@ export interface DeviceCheck {
 }
 export function summarizeDevice(kind: 'audio' | 'video', tracks: ProbeTrack[], off: boolean): DeviceResult {
   const name = kind === 'audio' ? 'Микрофон' : 'Камера';
-  if (off) return { tone: 'off', text: `${name} выключен${kind === 'video' ? 'а' : ''} в Телемосте` };
+  if (off) return { tone: 'off', text: `${name} выключен${kind === 'video' ? 'а' : ''} во встрече` };
   const relevant = tracks.filter((track) => track.kind === kind);
   if (!relevant.length) return { tone: 'unknown', text: `${name}: поток звонка недоступен для проверки` };
   const ready = relevant.filter((track) => track.enabled && track.live);
   if (!ready.length)
-    return { tone: 'warning', text: `${name}: нет активного потока. Проверьте устройство в Телемосте` };
+    return { tone: 'warning', text: `${name}: нет активного потока. Проверьте устройство во встрече` };
   if (kind === 'audio') {
     if (ready.some((track) => track.signal && track.sending))
       return { tone: 'ok', text: 'Звук есть и отправляется' };

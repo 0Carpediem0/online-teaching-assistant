@@ -113,3 +113,74 @@ assert.deepEqual(
   ['Что делать с заданием?']
 );
 console.log('Offline analysis contract check passed');
+
+const reportBundle = await build({
+  entryPoints: ['src/lesson-report.ts'], bundle: true, write: false, format: 'esm'
+});
+const { buildLessonReport } = await import(
+  'data:text/javascript;base64,' + Buffer.from(reportBundle.outputFiles[0].contents).toString('base64')
+);
+let lesson = new AnalysisSession();
+const mock = (batch, text, ref = null) => ({
+  schemaVersion: '1.0', analysisId: batch.analysisId,
+  messageResults: batch.messages.map(({eventId, revision}) => ({
+    eventId, revision, kind: 'question', topicId: null, confidence: 1
+  })),
+  compiledQuestions: [{
+    questionId: 'q1', text, topicId: null, eventIds: batch.messages.map(m => m.eventId),
+    existing_group_id: ref, new_group: ref === null ? text : null
+  }],
+  topics: [], compiledTechnicalIssues: []
+});
+lesson.add(message('a', 'У нас доля брака упала с 4% до 3%. В выводе писать минус один или минус 25?', '10:01'));
+lesson.add(message('b', 'Четыре процента стали тремя. Почему у вас снижение на четверть, а у меня на один пункт?', '10:02'));
+const first = lesson.prepareBatch();
+assert.deepEqual(first.existingGroups, []);
+lesson.accept(first, mock(first, 'Как выразить снижение брака с 4% до 3%?'));
+const original = lesson.getDisplayQuestions()[0];
+lesson = new AnalysisSession(JSON.parse(JSON.stringify(lesson.serialize())));
+lesson.add(message('c', 'Я про брак выше. Переход с четырёх процентов на три это пункт или четверть?', '10:09'));
+const second = lesson.prepareBatch();
+assert.deepEqual(second.existingGroups, [{
+  id: original.questionId, text: original.text, examples: first.messages.map(m => m.text)
+}]);
+const repeat = mock(second, 'Пункт или четверть?', second.existingGroups[0].id);
+lesson.accept(second, repeat);
+lesson.accept(second, repeat);
+const merged = lesson.getDisplayQuestions();
+assert.equal(merged.length, 1);
+assert.equal(merged[0].count, 3);
+assert.deepEqual(merged[0].eventIds, ['a', 'b', 'c']);
+assert.equal(merged[0].lastTime, '10:09');
+const report = buildLessonReport(lesson, Date.now(), undefined, '');
+assert.equal(report.questions.length, 1);
+assert.equal(report.questions[0].id, original.questionId);
+assert.equal(report.questions[0].messages.length, 3);
+assert.equal(report.questions[0].lastTime, '10:09');
+lesson.add(message('d', 'Что делать при нулевой базе?', '10:10'));
+const fresh = lesson.prepareBatch();
+lesson.accept(fresh, mock(fresh, 'Нулевая база'));
+assert.equal(lesson.getDisplayQuestions().length, 2);
+lesson.add(message('e', 'Когда защита?', '10:11'));
+const invalid = lesson.prepareBatch();
+const warn = console.warn;
+let warnings = 0;
+try {
+  console.warn = () => warnings++;
+  lesson.accept(invalid, mock(invalid, 'Когда защита?', 'missing'));
+} finally {
+  console.warn = warn;
+}
+assert.equal(warnings, 1);
+assert.equal(lesson.getDisplayQuestions().length, 3);
+for (let i = 0; i < 13; i++) {
+  lesson.add(message('long' + i, 'а'.repeat(300), '10:15'));
+  const batch = lesson.prepareBatch();
+  lesson.accept(batch, mock(batch, String(i) + 'б'.repeat(300)));
+}
+lesson.add(message('last', 'Ещё вопрос', '10:16'));
+const context = lesson.prepareBatch().existingGroups;
+assert.equal(context.length, 12);
+assert.ok(context[0].text.startsWith('12'));
+assert.ok(context.every(g => g.text.length <= 160 && g.examples[0].length <= 160));
+console.log('Группы пары: 2 + 1 = 3, восстановление, отчёт, новый вопрос, неизвестный ID и лимиты прошли');

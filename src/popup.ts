@@ -2,6 +2,10 @@ import { createView } from './view';
 import { createNotice } from './notice';
 type State = Parameters<ReturnType<typeof createView>['render']>[0];
 let tabId: number | undefined;
+const openReport = () => chrome.tabs.create({ url: chrome.runtime.getURL('report.html') });
+for (const button of document.querySelectorAll<HTMLButtonElement>('.open-saved-report')) {
+  button.onclick = () => void openReport();
+}
 const app = document.querySelector<HTMLElement>('#app')!;
 const status = document.querySelector<HTMLElement>('#connection')!;
 const statusText = document.querySelector<HTMLElement>('#connection-text')!;
@@ -24,13 +28,19 @@ async function send(command: string, value?: boolean) {
       tabId,
       { type: 'teacher-command', command, value },
       { frameId: 0 }
-    )) as State;
+    )) as State & { reportSaved?: boolean };
     connectionNotice.render();
     view.render(state);
     app.hidden = false;
     status.hidden = true;
+    if (command === 'stop') {
+      if (state.reportSaved) void openReport();
+      else document.querySelector<HTMLElement>('#report-save-error')!.hidden = false;
+    } else if (command === 'start') {
+      document.querySelector<HTMLElement>('#report-save-error')!.hidden = true;
+    }
   } catch {
-    disconnected('Откройте вкладку Телемоста. Если расширение обновлено, обновите страницу встречи.');
+    disconnected('Откройте вкладку Телемоста или BBB УрФУ. Если расширение обновлено, обновите страницу встречи.');
   }
 }
 const view = createView(
@@ -52,7 +62,7 @@ void chrome.tabs
   .then((tabs) => {
     tabId = tabs[0]?.id;
     if (tabId !== undefined) void send('state');
-    else disconnected('Откройте вкладку Телемоста.');
+    else disconnected('Откройте вкладку Телемоста или BBB УрФУ.');
   })
   .catch(() => {
     disconnected('Не удалось подключиться. Откройте расширение заново.');

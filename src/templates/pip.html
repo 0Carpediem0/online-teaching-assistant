@@ -1,6 +1,26 @@
-<header><strong>Чат занятия</strong><span id="status" role="status"></span></header>
-<main id="feed">
-  <p id="empty">Новых сообщений пока нет</p>
+<header>
+  <div class="top-line">
+    <strong>Ассистент</strong>
+    <span id="status" role="status"></span>
+  </div>
+  <div class="mode-switch" role="group" aria-label="Режим окна">
+    <button id="mode-chat" type="button" aria-controls="feed" aria-pressed="true">Чат</button>
+    <button id="mode-ai" type="button" aria-controls="ai-feed" aria-pressed="false">ИИ</button>
+  </div>
+</header>
+<main id="feed" class="feed" aria-label="Чат занятия">
+  <p id="empty" class="empty">Новых сообщений пока нет</p>
   <ol id="chat-messages" aria-label="Сообщения чата"></ol>
 </main>
-<footer>История может быть неполной · данные в этой вкладке</footer>
+<main id="ai-feed" class="feed" aria-label="Результаты анализа" hidden>
+  <p id="ai-status" class="analysis-status" role="status" hidden></p>
+  <section id="issue-section" aria-labelledby="issue-heading" hidden>
+    <h2 id="issue-heading">Технические жалобы</h2>
+    <ul id="ai-issues"></ul>
+  </section>
+  <section id="question-section" aria-labelledby="question-heading" hidden>
+    <h2 id="question-heading">Группы вопросов</h2>
+    <ul id="ai-questions"></ul>
+  </section>
+</main>
+<footer id="chat-footnote">История может быть неполной</footer>

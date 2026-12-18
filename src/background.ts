@@ -1,21 +1,31 @@
-import type { AnalysisRequest } from './analysis';
+import { generateStoredSummary } from './report-storage';
+import { callAnalysisApi } from './analysis-api';
 
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-  if (message.type !== 'teacher-run-analysis') return;
-  const request = message.request as AnalysisRequest;
-  void chrome.storage.local.get(['analysisEndpoint', 'analysisToken']).then(async settings => {
-    const endpoint = typeof settings.analysisEndpoint === 'string' ? settings.analysisEndpoint : __ANALYSIS_API_URL__.replace(/\/v1\/analyze$/, '');
-    const token = typeof settings.analysisToken === 'string' ? settings.analysisToken : '';
-    const response = await fetch(`${endpoint.replace(/\/$/, '')}/v1/analyze`, {
-      method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      credentials: 'omit', redirect: 'error', body: JSON.stringify(request), signal: AbortSignal.timeout(125_000)
-    });
-    if (!response.ok) {
-      const payload = await response.json().catch(() => ({})) as { error?: string };
-      reply({ ok: false, error: payload.error ?? `http_${response.status}` });
-      return;
+  if (message.type === 'lesson-save' || message.type === 'lesson-load') {
+    const sender = _sender as { tab?: { id?: number }; url?: string };
+    const id = sender.tab?.id;
+    if (id === undefined || !sender.url) return;
+    const meeting = new URL(sender.url).pathname;
+    const key = 'lesson:' + id;
+    const storage = chrome.storage.session;
+    if (message.type === 'lesson-load') {
+      void storage.get([key]).then(values => {
+        const saved = values[key] as { meeting: string; state: unknown } | undefined;
+        reply(saved?.meeting === meeting ? saved.state : null);
+      }, () => reply(null));
+    } else {
+      const save = message.request ? storage.set({ [key]: { meeting, state: message.request } }) : storage.remove(key);
+      void save.then(() => reply(true), () => reply(false));
     }
-    reply({ ok: true, result: await response.json() });
-  }).catch(error => reply({ ok: false, error: error?.name === 'TimeoutError' ? 'request_timeout' : 'service_unavailable' }));
+    return true;
+  }
+  if (message.type === 'teacher-generate-summary') {
+    void generateStoredSummary(message.reportId).then(ok => reply({ ok }), () => reply({ ok: false }));
+    return true;
+  }
+  if (message.type !== 'teacher-run-analysis') return;
+  void callAnalysisApi('/v1/analyze', message.request).then(reply);
   return true;
 });
+chrome.tabs.onRemoved.addListener(id => void chrome.storage.session.remove('lesson:' + id));

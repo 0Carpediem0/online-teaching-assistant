@@ -1,6 +1,9 @@
 import { summarizeDevice, type DeviceCheck, type ProbeTrack } from './device-types';
 
+import { isBBB } from './bbb';
+
 function documents() {
+  if (isBBB()) return [document];
   const docs: Document[] = [];
   const visit = (doc: Document, depth: number) => {
     docs.push(doc);
@@ -15,7 +18,18 @@ function documents() {
   visit(document, 0);
   return docs;
 }
+function bbbButton(test: string) {
+  const button = document.querySelector<HTMLButtonElement>('button[data-test="' + test + '"]');
+  return button && !button.disabled && button.getClientRects().length && !button.closest('[role="dialog"]')
+    ? button : undefined;
+}
+
 export function readDevices() {
+  if (isBBB()) {
+    const status = (on: string, off: string) => bbbButton(on) ? 'on' as const
+      : bbbButton(off) ? 'off' as const : 'unknown' as const;
+    return { microphone: status('muteMicButton', 'unmuteMicButton'), camera: status('leaveVideo', 'joinVideo') };
+  }
   const docs = documents();
   const read = (device: string): 'on' | 'off' | 'unknown' => {
     const values = new Set<string>();
@@ -109,6 +123,7 @@ async function mutedCheck(progress: (level: number) => void): Promise<DeviceChec
   };
 }
 function micButton(label: string): HTMLButtonElement | undefined {
+  if (isBBB()) return bbbButton(label === 'Выключить микрофон' ? 'muteMicButton' : 'unmuteMicButton');
   for (const doc of documents().reverse()) {
     const matches = [...doc.querySelectorAll<HTMLButtonElement>('button')].filter((b) => {
       const rect = b.getBoundingClientRect();
@@ -139,10 +154,10 @@ export async function checkDevices(progress: (level: number) => void = () => {})
     microphone: { tone: 'unknown', text },
     camera: { tone: 'unknown', text: 'Проверка не запущена' }
   });
-  if (initial === 'unknown') return unavailable('Не удалось определить mute в Телемосте');
+  if (initial === 'unknown') return unavailable('Не удалось определить mute во встрече');
   if (initial === 'on') {
     const button = micButton('Выключить микрофон');
-    if (!button) return unavailable('Выключите микрофон в Телемосте перед проверкой');
+    if (!button) return unavailable('Выключите микрофон во встрече перед проверкой');
     button.click();
     changed = true;
   }

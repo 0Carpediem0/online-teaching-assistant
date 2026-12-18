@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Итог занятия</title>
+  <link rel="stylesheet" href="report.css">
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">Ассистент преподавателя</p><h1>Итог занятия</h1></div>
+    <div id="actions" class="actions" hidden>
+      <button id="edit" type="button">Редактировать</button>
+      <button id="print" class="primary" type="button">Скачать PDF</button>
+    </div>
+  </header>
+  <main>
+    <p id="notice" role="status">Открываем отчёт…</p>
+    <article id="report" hidden>
+      <section>
+        <h2>Короткий итог</h2>
+        <p id="date" class="muted"></p>
+        <p id="coverage"></p>
+        <p id="summary" class="multiline"></p>
+        <p id="summary-note" class="muted" role="status"></p>
+        <button id="generate" type="button" hidden>Составить итог с ИИ</button>
+      </section>
+      <section>
+        <h2>Главные вопросы</h2>
+        <div id="questions"></div>
+      </section>
+      <section>
+        <h2>Технические проблемы</h2>
+        <div id="issues"></div>
+      </section>
+      <section>
+        <h2>К следующей паре</h2>
+        <p id="next-steps" class="multiline"></p>
+      </section>
+      <footer>
+        <p>Отчёт составлен по доступным сообщениям общего чата.</p>
+        <button id="delete" type="button">Удалить отчёт с этого компьютера</button>
+      </footer>
+    </article>
+    <form id="editor" hidden>
+      <section>
+        <h2>Редактирование отчёта</h2>
+        <label for="summary-input">Короткий итог</label>
+        <textarea id="summary-input" rows="4" maxlength="4000"></textarea>
+        <label for="next-input">К следующей паре</label>
+        <textarea id="next-input" rows="5" maxlength="4000"></textarea>
+        <fieldset><legend>Отметки по вопросам</legend><div id="marks"></div></fieldset>
+        <div class="actions">
+          <button id="save" class="primary" type="submit">Сохранить</button>
+          <button id="cancel" type="button">Отмена</button>
+        </div>
+      </section>
+    </form>
+  </main>
+  <script src="report.js"></script>
+</body>
+</html>

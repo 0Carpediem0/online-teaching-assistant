@@ -12,12 +12,12 @@ export function createNotice(root: HTMLElement | ShadowRoot, id = 'notice') {
   const doc = root.ownerDocument;
   const style = doc.createElement('style');
   style.textContent = `
-    .notice{${tokens};box-sizing:border-box;position:fixed;z-index:10000;left:16px;right:16px;bottom:16px;max-width:554px;margin-left:auto;padding:20px;border-radius:24px;background:#fff5e4;box-shadow:0 10px 35px #20342d24;overflow-wrap:anywhere}
-    .notice[hidden]{display:none!important}.notice[data-tone=danger]{background:#f9eeea}.notice[data-tone=info]{background:#f6f8f4;border:1px solid #e1e7e1}
+    .notice{${tokens};box-sizing:border-box;position:fixed;z-index:10000;left:16px;right:16px;bottom:16px;max-width:554px;margin-left:auto;padding:20px;border-radius:24px;background:#fff5e4;box-shadow:0 10px 35px var(--bbb-shadow,#20342d24);overflow-wrap:anywhere}
+    .notice[hidden]{display:none!important}.notice[data-tone=danger]{background:#f9eeea}.notice[data-tone=info]{background:var(--bbb-bg,#f6f8f4);border:1px solid var(--bbb-line,#e1e7e1)}
     .notice__head{display:flex;gap:12px;align-items:center}.notice__icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#855916;color:#fff;font-size:17px;font-weight:600}
-    .notice[data-tone=danger] .notice__icon{background:#8a4737}.notice[data-tone=info] .notice__icon{background:#246a51}
-    .notice__title{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;line-height:1.45}.notice__close{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;color:#65746c;background:transparent;font:21px/1 system-ui;cursor:pointer}
-    .notice__close:hover{background:#20342d0d}.notice__close:focus-visible{outline:3px solid #246a51;outline-offset:2px}.notice__message{margin:12px 0 0;color:#536259;font-size:13px;line-height:1.5}
+    .notice[data-tone=danger] .notice__icon{background:#8a4737}.notice[data-tone=info] .notice__icon{background:var(--accent);color:var(--on-accent)}
+    .notice__title{flex:1;min-width:0;margin:0;font-size:15px;font-weight:600;line-height:1.45}.notice__close{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;color:var(--bbb-muted,#65746c);background:transparent;font:21px/1 system-ui;cursor:pointer}
+    .notice__close:hover{background:var(--bbb-accent,#20342d0d)}.notice__close:focus-visible{outline:3px solid var(--link);outline-offset:2px}.notice__message{margin:12px 0 0;color:var(--bbb-muted,#536259);font-size:13px;line-height:1.5}
     @media(max-width:340px){.notice{left:12px;right:12px;padding:16px}.notice__head{gap:9px}.notice__title{font-size:14px}}
   `;
   const element = doc.createElement('aside');

@@ -6,16 +6,30 @@ const mocks = {
   './adapter': `export class TelemostAdapter { observeChat(_status, onMessage) { globalThis.observeMessage = onMessage; return () => {}; } }`,
   './pip-view': 'export const createChatView = () => ({ render() {} });',
   './analysis': `export class AnalysisSession {
-    constructor() { this.sessionId = 'test'; this.events = []; }
-    add(message) { this.events.push(message); return true; }
-    prepareBatch() { return this.events.length ? { messages: this.events } : null; }
+    constructor() { this.sessionId = 'test'; this.events = []; this.issues = []; }
+    add(message) {
+      if (message.origin !== 'observed' || this.events.some(event => event.eventId === message.eventId)) return null;
+      const event = { ...message, processingStatus: 'pending', platformTime: { minuteOfDay: null } };
+      this.events.push(event);
+      return event;
+    }
+    hasPendingMessages() { return this.events.some(event => event.processingStatus === 'pending'); }
+    prepareBatch() {
+      const messages = this.events.filter(event => event.processingStatus === 'pending');
+      for (const event of messages) event.processingStatus = 'in_flight';
+      return messages.length ? { messages } : null;
+    }
     getEvents() { return this.events; }
     getDisplayQuestions() { return []; }
-    getDisplayTechnicalIssues() { return []; }
+    getDisplayTechnicalIssues() { return this.issues; }
     getSummary() { return {}; }
     getReport() { return []; }
-    accept() {}
-    retry() {}
+    getResults() { return []; }
+    accept(request, response) {
+      request.messages.forEach(event => event.processingStatus = 'analyzed');
+      this.issues.push(...response.compiledTechnicalIssues);
+    }
+    retry(request) { request.messages.forEach(event => event.processingStatus = 'pending'); }
   }`
 };
 const output = await build({
@@ -47,11 +61,15 @@ let nextId = 0,
   openedWindows = 0,
   focusedWindows = 0,
   closeChat;
+let lastDelay;
+let providerResponse;
+const reports = [];
 globalThis.window = {
   setInterval: () => ++nextId,
   clearInterval() {},
   addEventListener() {},
-  setTimeout: (callback) => {
+  setTimeout: (callback, delay) => {
+    lastDelay = delay;
     const id = ++nextId;
     callbacks.set(id, callback);
     return id;
@@ -83,9 +101,11 @@ globalThis.chrome = {
         command = listener;
       }
     },
-    sendMessage: async () => {
+    sendMessage: async (message) => {
+      if (message.type === 'teacher-save-report') reports.push(message.report);
+      if (message.type !== 'teacher-run-analysis') return { ok: true };
       analysisRequests++;
-      return { ok: false, error: 'service_unavailable' };
+      return providerResponse ? providerResponse(message.request) : { ok: false, error: 'service_unavailable' };
     }
   }
 };
@@ -94,6 +114,7 @@ const send = (name) => command({ type: 'teacher-command', command: name }, {}, (
 send('start');
 observeMessage({ eventId: 'q1', text: 'Когда сдавать работу?', origin: 'observed' });
 assert.equal(callbacks.size, 1, 'Новое сообщение должно запланировать анализ');
+assert.ok(lastDelay >= 11_900 && lastDelay <= 12_000);
 const pending = [...callbacks.values()][0];
 send('stop');
 assert.equal(callbacks.size, 0, 'Завершение занятия должно отменить таймер');
@@ -133,3 +154,72 @@ closeChat();
 state = await request('state');
 assert.equal(state.active, true);
 assert.equal(state.pipPreferred, true, 'Крестик не меняет настройку запуска');
+
+const originalNow = Date.now;
+let now = 100_000;
+Date.now = () => now;
+try {
+  const submitted = [];
+  let release;
+  providerResponse = batch => {
+    submitted.push(batch.messages.map(event => event.eventId));
+    if (submitted.length === 1) return new Promise(resolve => { release = resolve; });
+    return { ok: true, result: { compiledTechnicalIssues: [] } };
+  };
+
+  observeMessage({ eventId: 'live-1', text: 'Не слышно преподавателя', origin: 'observed' });
+  assert.equal(lastDelay, 12_000);
+  state = await request('state');
+  assert.equal(state.compiledTechnicalIssues.length, 0, 'Классификация зависит от модели');
+  now += 4_000;
+  observeMessage({ eventId: 'live-2', text: 'Где скачать материалы?', origin: 'observed' });
+  observeMessage({ eventId: 'live-2', text: 'Где скачать материалы?', origin: 'observed' });
+  assert.equal((await request('state')).analysisDueAt, 112_000, 'Входящие сообщения не сдвигают дедлайн');
+  now += 8_000;
+  [...callbacks.values()][0]();
+  assert.deepEqual(submitted, [['live-1', 'live-2']]);
+
+  observeMessage({ eventId: 'live-3', text: 'Есть ли пример?', origin: 'observed' });
+  assert.equal(callbacks.size, 0, 'Пока модель отвечает, новый запрос не запускается');
+  now += 12_500;
+  release({ ok: true, result: { compiledTechnicalIssues: [{
+    issueId: 'sound', text: 'Преподавателя не слышно', eventIds: ['live-1'], topicId: null
+  }] } });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  state = await request('state');
+  assert.equal(state.compiledTechnicalIssues[0].issueId, 'sound');
+  assert.equal(lastDelay, 0, 'Готовый пакет отправляется сразу после текущего запроса');
+  [...callbacks.values()][0]();
+  assert.deepEqual(submitted, [['live-1', 'live-2'], ['live-3']]);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(callbacks.size, 0, 'Пустая очередь не вызывает модель');
+  console.log('Short batches and model-only technical classification passed');
+} finally {
+  Date.now = originalNow;
+}
+
+let finishPrevious;
+providerResponse = () => new Promise(resolve => { finishPrevious = resolve; });
+observeMessage({ eventId: 'late', text: 'Как сдавать?', origin: 'observed' });
+await request('stop');
+const previous = reports.at(-1);
+assert.ok(previous.processingUntil);
+await request('start');
+finishPrevious({ ok: true, result: { compiledTechnicalIssues: [] } });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(reports.at(-1).analyzed, previous.collected);
+assert.equal(reports.at(-1).processingUntil, undefined);
+assert.equal((await request('state')).messages.length, 0);
+
+let failLate;
+providerResponse = () => new Promise(resolve => { failLate = resolve; });
+observeMessage({ eventId: 'failed', text: 'Почему?', origin: 'observed' });
+await request('stop');
+await request('start');
+failLate({ ok: false, error: 'service_unavailable' });
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(reports.at(-1).analyzed, 0);
+assert.ok(reports.at(-1).error);
+assert.equal(reports.at(-1).processingUntil, undefined);
+assert.equal((await request('state')).analysisError, '');
+console.log('Проверено завершение предыдущей пары при успехе и отказе сервера');

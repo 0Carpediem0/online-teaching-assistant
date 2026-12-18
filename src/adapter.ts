@@ -1,6 +1,8 @@
 export type ChatState = 'available' | 'unavailable' | 'opening';
 export interface ObservedMessage {
   eventId: string;
+  sourceId?: string;
+  sequence?: number;
   text: string;
   observedAt: string;
   platformTime?: string;
@@ -75,7 +77,7 @@ export class TelemostAdapter implements PlatformAdapter {
     const emitted = new WeakMap<Element, string>();
     const counts = new Map<string, number>();
     let waitingUntil = 0;
-    const inspect = () => {
+    const inspect = (final = false) => {
       const chat = panel(),
         now = Date.now();
       if (chat && chat !== previousPanel) {
@@ -115,7 +117,7 @@ export class TelemostAdapter implements PlatformAdapter {
           };
           pending.set(row, candidate);
         }
-        if (now - candidate.since < 700 || emitted.get(row) === signature) continue;
+        if ((!final && now - candidate.since < 700) || emitted.get(row) === signature) continue;
         emitted.set(row, signature);
         if (occurrence <= (counts.get(signature) ?? 0)) continue;
         counts.set(signature, occurrence);
@@ -134,11 +136,13 @@ export class TelemostAdapter implements PlatformAdapter {
     };
     if (tryOpenChat()) waitingUntil = Date.now() + 4000;
     inspect();
-    const timer = window.setInterval(inspect, 800);
-    document.addEventListener('visibilitychange', inspect);
+    const poll = () => inspect();
+    const timer = window.setInterval(poll, 800);
+    document.addEventListener('visibilitychange', poll);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', inspect);
+      document.removeEventListener('visibilitychange', poll);
+      inspect(true);
     };
   }
 }
