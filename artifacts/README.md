@@ -29,6 +29,8 @@ d7b801f8fd39b72be4ebd21668a7eae35df6237ecc966baeb52dc601c259de77  project-manage
 
 ## Дизайн
 
+- [Макеты и интерактивное превью v0.2.0](design-preview/v0.2.0/index.html). Чтобы запустить превью, откройте файл из локальной копии репозитория в браузере.
+- [Описание сценариев, состояния и импорт в Figma для v0.2.0](design-preview/v0.2.0/handoff.html).
 - [Демо дизайна итерации 03, v0.1.0](design-preview/iteration-03-v0.1.0/demo.html).
 - [Состояния интерфейса](../documentation/DESIGN.md).
 - [Скриншоты](screenshots/).
