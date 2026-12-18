@@ -1,3 +1,5 @@
+import { createNotice } from './notice';
+import { TechnicalAlerts } from './technical-alerts';
 import { checkDevices, readDevices } from './devices';
 import { buildLessonReport } from './lesson-report';
 import type { DeviceCheck } from './device-types';
@@ -43,6 +45,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
   let chat: ChatState = 'unavailable',
     messages: ObservedMessage[] = [],
     stop: (() => void) | undefined;
+  let alerts: TechnicalAlerts | undefined;
   let analysisSession: AnalysisSession | undefined;
   let analysisDeadline: number | undefined;
   let analysisBusy = false,
@@ -99,6 +102,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
         sourceId: event.sourceId, sequence: event.sequence, author: event.author,
         authorEvidence: event.authorEvidence ?? 'unknown'
       })) ?? [];
+      alerts = new TechnicalAlerts(render);
       analysisSession = restored ?? new AnalysisSession();
       analysisBusy = false;
       analysisDeadline = undefined;
@@ -118,6 +122,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
           if (analysisSession?.add(message)) {
             persistLesson();
             scheduleAnalysis();
+            alerts?.add(message);
           }
           render();
         }
@@ -126,6 +131,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     },
     stop: () => {
       if (!active) return;
+      alerts?.stop();
       stop?.();
       clearAnalysisTimer();
       stop = undefined;
@@ -278,6 +284,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
   function snapshot() {
     return {
       bbb,
+      alerts: alerts?.snapshot(),
       participants: bbb ? participantCount() : undefined,
       deviceCheck,
       active,
@@ -302,8 +309,25 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
       analysisSummary: analysisSession?.getSummary()
     };
   }
+  let warning: ReturnType<typeof createNotice> | undefined;
   function render() {
     pipView?.render(snapshot());
+    const urgent = !pip && active && alerts?.snapshot().find(item => item.urgent);
+    if (!urgent) {
+      warning?.render();
+      return;
+    }
+    if (!warning) {
+      const host = document.createElement('div');
+      document.body.append(host);
+      warning = createNotice(host.attachShadow({ mode: 'closed' }));
+    }
+    warning.render({
+      key: urgent.key,
+      title: 'Проверьте связь',
+      message: urgent.text,
+      tone: 'danger'
+    });
   }
   if (chrome.storage && performance.getEntriesByType('navigation').some(entry =>
     (entry as PerformanceNavigationTiming).type === 'reload'
@@ -390,6 +414,7 @@ if (!context.teacherAssistantStarted && (bbb || location.origin === 'https://tel
     reply(snapshot());
   });
   window.addEventListener('pagehide', () => {
+    alerts?.stop();
     stop?.();
     clearAnalysisTimer();
     pip?.close();

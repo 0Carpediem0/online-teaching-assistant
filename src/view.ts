@@ -23,6 +23,7 @@ export type ViewState = {
   supported: boolean;
   messages: ObservedMessage[];
   analysisBusy?: boolean;
+  alerts?: { text: string; urgent: boolean }[];
   analysisError?: string;
   analysisPending?: number;
   compiledQuestions?: { questionId: string; text: string; eventIds: string[] }[];
@@ -321,6 +322,7 @@ export function createView(root: ShadowRoot | HTMLElement, actions: Actions, det
           })
         );
       }
+      setText('live-alerts', (state.alerts ?? []).map(alert => alert.text).join(' · '));
       const issues = get('technical-issues');
       const issueKey = JSON.stringify(state.compiledTechnicalIssues ?? []);
       if (issues.dataset.key !== issueKey) {

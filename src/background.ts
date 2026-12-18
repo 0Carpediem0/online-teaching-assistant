@@ -24,6 +24,10 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     void generateStoredSummary(message.reportId).then(ok => reply({ ok }), () => reply({ ok: false }));
     return true;
   }
+  if (message.type === 'teacher-technical') {
+    void callAnalysisApi('/v1/technical', message.request).then(reply);
+    return true;
+  }
   if (message.type !== 'teacher-run-analysis') return;
   void callAnalysisApi('/v1/analyze', message.request).then(reply);
   return true;

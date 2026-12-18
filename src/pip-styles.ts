@@ -5,6 +5,8 @@ export const pipStyles = `
 html, body { height: 100%; margin: 0 }
 body { ${tokens}; background: var(--bg); display: flex; flex-direction: column }
 header { padding: 10px 12px 9px; background: var(--paper); border-bottom: 1px solid var(--line) }
+#alerts { margin-top: 7px; padding: 7px 9px; font-size: 13px; font-weight: 600; white-space: pre-line; background: #fff1cd; color: #69430c; border-radius: 8px; max-height: 28vh; overflow: auto }
+#alerts.urgent { color: #87251d; background: #ffe2dd; border-left: 4px solid #b43525 }
 .top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px }
 .top-line strong { font-size: 13px }
 #status { font-size: 10px; color: var(--link); background: var(--soft); padding: 3px 7px; border-radius: 12px }

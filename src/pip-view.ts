@@ -12,6 +12,7 @@ type PipState = {
   ended?: boolean;
   history: boolean;
   chat: ChatState;
+  alerts?: { text: string; urgent: boolean }[];
   messages: ObservedMessage[];
   compiledQuestions?: Group[];
   compiledTechnicalIssues?: Group[];
@@ -109,7 +110,7 @@ export function createChatView(
       status = 'Анализируем новые сообщения…';
     } else if (state.analysisPending) {
       status = 'Сообщения в очереди на анализ.';
-    } else if (!questions.length && !issues.length) {
+    } else if (!questions.length && !issues.length && !state.alerts?.length) {
       status = 'Групп вопросов и жалоб пока нет.';
     }
     if (aiStatus.textContent !== status) aiStatus.textContent = status;
@@ -145,6 +146,12 @@ export function createChatView(
     render(state: PipState) {
       applyTheme(doc, state.bbb);
       latest = state;
+      const banner = get('alerts');
+      const alerts = state.alerts ?? [];
+      const text = alerts.map(alert => alert.text).join('\n');
+      if (banner.textContent !== text) banner.textContent = text;
+      banner.hidden = !alerts.length;
+      banner.classList.toggle('urgent', alerts.some(alert => alert.urgent));
       const status = state.ended ? 'Пара завершена'
         : !state.active ? 'Пара не началась'
         : state.chat === 'available' ? 'Чат открыт'
